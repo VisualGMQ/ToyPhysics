@@ -30,15 +30,9 @@ public:
     virtual void ApplyModify() = 0;
     [[nodiscard]] virtual bool ShouldRebuild() const = 0;
 
-    /**
-     * 遍历所有与 aabb 相交的 Shape，对每个调用 fn。
-     *
-     * 这里只做 BroadPhase 层的过滤，NarrowPhase 由调用方在 fn 里做。
-     */
     virtual void DoFilter(const AABB& aabb,
                           const std::function<void(Shape*)>& fn) const = 0;
 
-    // 便捷重载：一批 Shape*（Shape 在此处是前置声明，定义放在 bp.cpp）
     void AddObjects(std::span<Shape*> shapes);
     void RemoveObjects(std::span<Shape*> shapes);
 

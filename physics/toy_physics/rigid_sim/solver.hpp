@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "toy_physics/rigid_sim/joint.hpp"
 #include "toy_physics/rigid_sim/rigidbody.hpp"
 #include "toy_physics/geometry/geometry.hpp"
 #include "toy_physics/common/unordered_pair.hpp"
@@ -78,11 +79,14 @@ public:
         real m_position_baumgarte{0.2f};
         uint32_t m_position_iter_num = 4;
         real m_max_position_correction = 0.05f;
+
+        real m_joint_position_baumgarte{0.5f};
     };
 
     explicit RigidSolver(const Settings&);
     void Solve(std::span<RigidActor*>, real dt,
-               const BroadPhase& sim_broad_phase);
+               const BroadPhase& sim_broad_phase,
+               std::span<D6Joint*> joints = {});
 
     [[nodiscard]] const Settings& GetSettings() const;
     void ChangeSettings(const Settings&);
@@ -114,6 +118,8 @@ private:
 
     Settings m_settings;
     std::vector<SolverContact> m_contacts;
+    std::vector<JointRow> m_joint_rows;
+    std::vector<JointRow> m_joint_position_rows;
 
     std::unordered_map<ShapePair, CachedManifold> m_cache;
 
@@ -125,7 +131,16 @@ private:
     [[nodiscard]] real computeEffectiveMass(const SolverContact&, Vector3 tangent) const;
     void solveVelocityConstraints();
 
-    void solvePositionConstraints(std::span<RigidActor*>, real dt);
+    void prepareJointRows(std::span<D6Joint*>, real dt, real impulse_ratio,
+                          bool position_pass, std::vector<JointRow>&);
+    void warmStartJoints();
+    void storeJointImpulses(std::span<D6Joint*>);
+    [[nodiscard]] real jointRowVelocity(const JointRow&, bool position_pass) const;
+    void applyJointImpulse(const JointRow&, real impulse, bool position_pass);
+    void solveJointRow(JointRow&, bool position_pass);
+
+    void solvePositionConstraints(std::span<RigidActor*>, real dt,
+                                  std::span<D6Joint*>);
     [[nodiscard]] Vector3 pseudoRelativeVelocity(const SolverContact&) const;
 
     void integrateTransforms(std::span<RigidActor*>, real dt);

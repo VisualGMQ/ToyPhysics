@@ -14,7 +14,8 @@ namespace toy_physics {
 RigidSolver::RigidSolver(const Settings& settings) : m_settings{settings} {}
 
 void RigidSolver::Solve(std::span<RigidActor*> actors, real dt,
-                        const BroadPhase& sim_broad_phase) {
+                        const BroadPhase& sim_broad_phase,
+                        std::span<D6Joint*> joints) {
     // Step1: integrate velocities
     integrateVelocities(actors, dt, m_settings.m_use_gyro);
 
@@ -22,33 +23,41 @@ void RigidSolver::Solve(std::span<RigidActor*> actors, real dt,
     m_contacts.clear();
     detectContacts(actors, sim_broad_phase);
 
-    // Step3: restore impulses from last frame and apply them
+    // Step3: build joint constraint rows
+    // impulse's unit is N·s, so different time will make it larger/smaller.
+    // we need compute the ratio dt/prev_dt, then apply on old impulse.
+    // the maximim ratio is limited to 4, to forbid a large impulse
+    // which the solver can't correct it then make body move so fast
+    const real impulse_ratio =
+        m_prev_dt > 0 ? std::min<real>(dt / m_prev_dt, 4) : 1;
+
+    prepareJointRows(joints, dt,
+                     m_settings.m_use_warm_start ? impulse_ratio : 0, false,
+                     m_joint_rows);
+
+    // Step4: restore impulses from last frame and apply them
     if (m_settings.m_use_warm_start) {
-        // impulse's unit is N·s, so different time will make it larger/smaller.
-        // we need compute the ratio dt/prev_dt, then apply on old impulse.
-        // the maximim ratio is limited to 4, to forbid a large impulse
-        // which the solver can't correct it then make body move so fast
-        const real impulse_ratio =
-            m_prev_dt > 0 ? std::min<real>(dt / m_prev_dt, 4) : 1;
         warmStartContacts(impulse_ratio);
+        warmStartJoints();
     }
 
-    // Step4: solve constraints
+    // Step5: solve constraints
     solveVelocityConstraints();
 
-    // Step5: store impulses for next frame
+    // Step6: store impulses for next frame
     if (m_settings.m_use_warm_start) {
         storeImpulses();
+        storeJointImpulses(joints);
     } else {
         m_cache.clear();
     }
 
-    // Step6: integrate transform
+    // Step7: integrate transform
     integrateTransforms(actors, dt);
 
-    // Step7: position correction using split impulse
+    // Step8: position correction using split impulse
     if (m_settings.m_use_split_impulse) {
-        solvePositionConstraints(actors, dt);
+        solvePositionConstraints(actors, dt, joints);
     }
 
     m_prev_dt = dt;
@@ -250,6 +259,175 @@ void RigidSolver::solveVelocityConstraints() {
             solveNormal(contact);
             solveFriction(contact);
         }
+
+        for (JointRow& row : m_joint_rows) {
+            solveJointRow(row, false);
+        }
+    }
+}
+
+void RigidSolver::prepareJointRows(std::span<D6Joint*> joints, real dt,
+                                   real impulse_ratio, bool position_pass,
+                                   std::vector<JointRow>& rows) {
+    rows.clear();
+
+    for (D6Joint* joint : joints) {
+        if (joint == nullptr) {
+            continue;
+        }
+
+        joint->buildRows(dt, m_settings.m_joint_position_baumgarte,
+                         m_settings.m_max_position_correction, impulse_ratio,
+                         position_pass, rows);
+    }
+}
+
+void RigidSolver::warmStartJoints() {
+    for (JointRow& row : m_joint_rows) {
+        if (row.m_impulse != 0) {
+            applyJointImpulse(row, row.m_impulse, false);
+        }
+    }
+}
+
+void RigidSolver::storeJointImpulses(std::span<D6Joint*> joints) {
+    for (D6Joint* joint : joints) {
+        if (joint != nullptr) {
+            joint->storeImpulses(m_joint_rows);
+        }
+    }
+}
+
+real RigidSolver::jointRowVelocity(const JointRow& row,
+                                   bool position_pass) const {
+    if (row.m_angular) {
+        Vector3 w1 = Vector3::Zero();
+        Vector3 w2 = Vector3::Zero();
+
+        if (position_pass) {
+            if (row.m_dyn1 != nullptr) {
+                w1 = row.m_dyn1->m_pseudo_angular;
+            }
+            if (row.m_dyn2 != nullptr) {
+                w2 = row.m_dyn2->m_pseudo_angular;
+            }
+        } else {
+            if (row.m_dyn1 != nullptr) {
+                w1 = row.m_dyn1->GetAngularVelocity();
+            }
+            if (row.m_dyn2 != nullptr) {
+                w2 = row.m_dyn2->GetAngularVelocity();
+            }
+        }
+
+        return (w2 - w1).dot(row.m_axis);
+    }
+
+    Vector3 v1 = Vector3::Zero();
+    Vector3 v2 = Vector3::Zero();
+
+    if (position_pass) {
+        if (row.m_dyn1 != nullptr) {
+            v1 = row.m_dyn1->m_pseudo_linear +
+                 row.m_dyn1->m_pseudo_angular.cross(row.m_r1);
+        }
+        if (row.m_dyn2 != nullptr) {
+            v2 = row.m_dyn2->m_pseudo_linear +
+                 row.m_dyn2->m_pseudo_angular.cross(row.m_r2);
+        }
+    } else {
+        if (row.m_dyn1 != nullptr) {
+            v1 = velocityAt(row.m_dyn1, row.m_r1);
+        }
+        if (row.m_dyn2 != nullptr) {
+            v2 = velocityAt(row.m_dyn2, row.m_r2);
+        }
+    }
+
+    return (v2 - v1).dot(row.m_axis);
+}
+
+void RigidSolver::applyJointImpulse(const JointRow& row, real impulse,
+                                    bool position_pass) {
+    const Vector3 p = row.m_axis * impulse;
+
+    if (position_pass) {
+        if (row.m_angular) {
+            if (row.m_dyn2 != nullptr) {
+                row.m_dyn2->m_pseudo_angular +=
+                    row.m_dyn2->MultiplyInvInertiaWorld(p);
+            }
+            if (row.m_dyn1 != nullptr) {
+                row.m_dyn1->m_pseudo_angular -=
+                    row.m_dyn1->MultiplyInvInertiaWorld(p);
+            }
+            return;
+        }
+
+        if (row.m_dyn2 != nullptr) {
+            row.m_dyn2->m_pseudo_linear +=
+                p * row.m_dyn2->GetMassProperties().m_inv_mass;
+            row.m_dyn2->m_pseudo_angular +=
+                row.m_dyn2->MultiplyInvInertiaWorld(
+                    row.m_r2.cross(p));
+        }
+        if (row.m_dyn1 != nullptr) {
+            row.m_dyn1->m_pseudo_linear -=
+                p * row.m_dyn1->GetMassProperties().m_inv_mass;
+            row.m_dyn1->m_pseudo_angular -=
+                row.m_dyn1->MultiplyInvInertiaWorld(
+                    row.m_r1.cross(p));
+        }
+        return;
+    }
+
+    if (row.m_angular) {
+        if (row.m_dyn2 != nullptr) {
+            row.m_dyn2->SetAngularVelocity(
+                row.m_dyn2->GetAngularVelocity() +
+                row.m_dyn2->MultiplyInvInertiaWorld(p));
+        }
+        if (row.m_dyn1 != nullptr) {
+            row.m_dyn1->SetAngularVelocity(
+                row.m_dyn1->GetAngularVelocity() -
+                row.m_dyn1->MultiplyInvInertiaWorld(p));
+        }
+        return;
+    }
+
+    if (row.m_dyn2 != nullptr) {
+        row.m_dyn2->ApplyImpulse(p, row.m_r2);
+    }
+    if (row.m_dyn1 != nullptr) {
+        row.m_dyn1->ApplyImpulse(-p, row.m_r1);
+    }
+}
+
+void RigidSolver::solveJointRow(JointRow& row, bool position_pass) {
+    if (row.m_effective_mass <= 0) {
+        return;
+    }
+
+    // J u
+    const real vn = jointRowVelocity(row, position_pass);
+
+    // -J u / J M^{-1} J^T
+    const real delta = -(vn + row.m_bias) * row.m_effective_mass;
+
+    const real old = row.m_impulse;
+
+    // impulse range:
+    // * Locked: no limit
+    // * Limited: >= 0
+    // * motor: +/-F·dt
+    const real next =
+        std::clamp(old + delta, row.m_lower_bound, row.m_upper_bound);
+
+    const real applied = next - old;
+    row.m_impulse = next;
+
+    if (applied != 0) {
+        applyJointImpulse(row, applied, position_pass);
     }
 }
 
@@ -287,7 +465,8 @@ void RigidSolver::applyPseudoImpulse(SolverContact& contact,
 }
 
 void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
-                                           real dt) {
+                                           real dt,
+                                           std::span<D6Joint*> joints) {
     const real slop = m_settings.m_penetration_slop;
     const real beta = m_settings.m_position_baumgarte;
     const real max_correction = m_settings.m_max_position_correction;
@@ -320,7 +499,10 @@ void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
         contact.m_separation = (p2 - p1).dot(contact.m_normal);
     }
 
-    // 3. do position iter by PGS
+    // 3. joint rows use the post-integration pose too
+    prepareJointRows(joints, dt, 0, true, m_joint_position_rows);
+
+    // 4. do position iter by PGS
     for (uint32_t iter = 0; iter < m_settings.m_position_iter_num; ++iter) {
         for (SolverContact& c : m_contacts) {
             if (c.m_normal_mass <= 0) {
@@ -348,9 +530,13 @@ void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
                 applyPseudoImpulse(c, c.m_normal * applied);
             }
         }
+
+        for (JointRow& row : m_joint_position_rows) {
+            solveJointRow(row, true);
+        }
     }
 
-    // 4. apply pseudo impulse to body
+    // 5. apply pseudo impulse to body
     for (RigidActor* actor : actors) {
         DynamicRigidBody* body = actor->AsDynamic();
         if (body == nullptr) {

@@ -37,6 +37,9 @@ public:
     void AddRigidActor(RigidActor&);
     void RemoveRigidActor(RigidActor&);
 
+    void AddJoint(D6Joint&);
+    void RemoveJoint(D6Joint&);
+
     size_t Overlap(const Geometry&, const Transform& transform,
                    std::span<Geometry*> out_geoms);
     size_t Raycast(Vector3 origin, Vector3 dir, real len,
@@ -66,6 +69,8 @@ private:
     Vector3 m_gravity;
 
     TightPool<RigidActor*> m_actors;
+
+    std::vector<D6Joint*> m_joints;
 
     // for query
     std::unique_ptr<BroadPhase> m_sq_dyn_bp;

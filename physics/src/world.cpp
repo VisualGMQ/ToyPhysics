@@ -190,6 +190,11 @@ World::~World() {
         actor->m_world = nullptr;
     }
 
+    for (D6Joint* joint : m_joints) {
+        joint->m_world = nullptr;
+    }
+    m_joints.clear();
+
     m_rigid_solver.reset();
     m_sim_bp.reset();
     m_sq_static_bp.reset();
@@ -232,6 +237,23 @@ void World::RemoveRigidActor(RigidActor& actor) {
     m_actors.Remove(actor.m_tight_id);
     actor.m_world = nullptr;
     m_sq_dirty = true;
+}
+
+void World::AddJoint(D6Joint& joint) {
+    if (std::ranges::find(m_joints, &joint) != m_joints.end()) {
+        return;
+    }
+
+    m_joints.push_back(&joint);
+    joint.m_world = this;
+}
+
+void World::RemoveJoint(D6Joint& joint) {
+    std::erase(m_joints, &joint);
+
+    if (joint.m_world == this) {
+        joint.m_world = nullptr;
+    }
 }
 
 void World::addShape(Shape& shape) {
@@ -468,7 +490,7 @@ void World::Simulate(real dt) {
         }
     }
 
-    m_rigid_solver->Solve(actors, dt, *m_sim_bp);
+    m_rigid_solver->Solve(actors, dt, *m_sim_bp, m_joints);
 
     m_sq_dirty = true;
 }

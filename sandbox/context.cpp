@@ -396,9 +396,12 @@ void Context::DrawBox(Vector3 center, Vector3 rotation, Vector3 halfExtent,
                       Color color) const {
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     rlScalef(halfExtent.x * 2.0f, halfExtent.y * 2.0f, halfExtent.z * 2.0f);
     DrawModel(m_model_box, Vector3{0, 0, 0}, 1.0f, color);
     rlPopMatrix();
@@ -408,9 +411,12 @@ void Context::DrawSphere(Vector3 center, Vector3 rotation, float radius,
                          Color color) const {
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     float s = radius * 2.0f;
     rlScalef(s, s, s);
     DrawModel(m_model_sphere, Vector3{0, 0, 0}, 1.0f, color);
@@ -421,9 +427,12 @@ void Context::DrawCylinder(Vector3 center, Vector3 rotation, float height,
                            float radius, Color color) const {
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     rlScalef(radius * 2.0f, height, radius * 2.0f);
     DrawModel(m_model_cylinder, Vector3{0, 0, 0}, 1.0f, color);
     rlPopMatrix();
@@ -436,9 +445,12 @@ void Context::DrawCapsule(Vector3 center, Vector3 rotation, float height,
     // cylinder
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     rlScalef(radius * 2.0f, height, radius * 2.0f);
     DrawModel(m_model_cylinder, Vector3{0, 0, 0}, 1.0f, color);
     rlPopMatrix();
@@ -446,9 +458,12 @@ void Context::DrawCapsule(Vector3 center, Vector3 rotation, float height,
     // top semi-sphere
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     rlTranslatef(0.0f, halfHeight, 0.0f);
     rlScalef(radius * 2.0f, radius * 2.0f, radius * 2.0f);
     DrawModel(m_model_sphere, Vector3{0, 0, 0}, 1.0f, color);
@@ -457,9 +472,12 @@ void Context::DrawCapsule(Vector3 center, Vector3 rotation, float height,
     // bottom semi-sphere (flipped down)
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     rlTranslatef(0.0f, -halfHeight, 0.0f);
     rlRotatef(180.0f, 1.0f, 0.0f, 0.0f);
     rlScalef(radius * 2.0f, radius * 2.0f, radius * 2.0f);
@@ -519,9 +537,12 @@ void Context::DrawBoxFlat(Vector3 center, Vector3 rotation, Vector3 halfExtent,
     enableFlatShader(color);
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     setFlatMvp();
     DrawCubeV(
         Vector3{0, 0, 0},
@@ -544,9 +565,12 @@ void Context::DrawCylinderFlat(Vector3 center, Vector3 rotation, float height,
     enableFlatShader(color);
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     setFlatMvp();
     // raylib's DrawCylinder spans [0, height] from its position, so shift
     // the base down by half the height to keep it centered
@@ -561,9 +585,12 @@ void Context::DrawCapsuleFlat(Vector3 center, Vector3 rotation, float height,
     enableFlatShader(color);
     rlPushMatrix();
     rlTranslatef(center.x, center.y, center.z);
-    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
-    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    // raymath 的 QuaternionToEuler 给出的是 ZYX 顺序的角度
+    // （R = Rz * Ry * Rx），而 raylib 的矩阵栈是先调用先作用，
+    // 所以这里必须按 Z、Y、X 的顺序调用才能还原四元数。
     rlRotatef(rotation.z, 0.0f, 0.0f, 1.0f);
+    rlRotatef(rotation.y, 0.0f, 1.0f, 0.0f);
+    rlRotatef(rotation.x, 1.0f, 0.0f, 0.0f);
     setFlatMvp();
     // mirror the lit capsule construction: centered cylinder section plus
     // one sphere at each end

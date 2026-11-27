@@ -76,7 +76,8 @@ const AABB& RigidActor::GetBoundingBox() const {
 
 void RigidActor::RefreshBoundingBox() {
     if (m_shapes.empty()) {
-        m_aabb = AABB{};
+        m_aabb = AABB::FromCenter(m_transform.m_position,
+                                  Vector3::Constant(real(1e-4)));
         return;
     }
 
