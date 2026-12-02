@@ -42,38 +42,31 @@ struct RayControl {
         static constexpr float kSecPad = 16.f;
         float kRowH = ctrlH + kPad;
 
-        auto lbl = [](Rectangle r, const char* text) {
-            int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-            GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-            GuiLabel(r, text);
-            GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-        };
-
         GuiGroupBox({x, y, panelW, kRowH * 7 + kSecPad + kPad},
                     "Ray (rel. Center)");
         y += kRowH;
 
-        lbl({x, y, labelW, ctrlH}, "Origin Dist");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Origin Dist");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_dist, 0.f, 20);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Origin Elev");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Origin Elev");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_theta, 0, 360);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Origin Azim");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Origin Azim");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_phi, 0, 360);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Dir Elev");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Dir Elev");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_dir_theta, 0, 360);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Dir Azim");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Dir Azim");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_dir_phi, 0, 360);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Range");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Range");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_len, 0.5f, 40);
         y += kRowH + kSecPad;
@@ -104,13 +97,13 @@ inline void DrawRayHits(const ::Vector3& origin,
 inline void DrawRayInfo(const std::array<toy_physics::RaycastHit, 2>& hits,
                         uint16_t hit_count, float x, float& y) {
     if (hit_count == 0) {
-        DrawText("MISS", (int)x + 4, (int)y, 26, RED);
+        DrawText("MISS", (int)x + 4, (int)y, 30, RED);
         y += 30;
         return;
     }
     for (uint16_t i = 0; i < hit_count; ++i) {
         if (hits[i].IsInitialOverlap()) {
-            DrawText("INITIAL OVERLAP", (int)x + 4, (int)y, 22, ORANGE);
+            DrawText("INITIAL OVERLAP", (int)x + 4, (int)y, 20, ORANGE);
             y += 26;
             continue;
         }
@@ -118,20 +111,20 @@ inline void DrawRayInfo(const std::array<toy_physics::RaycastHit, 2>& hits,
         snprintf(buf, sizeof(buf), "HIT %d: dist=%.2f n=(%.2f, %.2f, %.2f)", i,
                  hits[i].m_dist, hits[i].m_normal.x(), hits[i].m_normal.y(),
                  hits[i].m_normal.z());
-        DrawText(buf, (int)x + 4, (int)y, 16, GREEN);
+        DrawText(buf, (int)x + 4, (int)y, 20, GREEN);
         y += 18;
     }
 }
 
 inline void DrawRayLegend(float x, float& y) {
     y += 10;
-    DrawText("-- Ray", (int)x + 4, (int)y, 16, GRAY);
-    y += 16;
-    DrawText("o Hit Pt", (int)x + 4, (int)y, 16, RED);
-    y += 16;
-    DrawText("-- Normal", (int)x + 4, (int)y, 16, GREEN);
-    y += 16;
-    DrawText("o Overlap", (int)x + 4, (int)y, 16, ORANGE);
+    DrawText("-- Ray", (int)x + 4, (int)y, 20, GRAY);
+    y += 22;
+    DrawText("o Hit Pt", (int)x + 4, (int)y, 20, RED);
+    y += 22;
+    DrawText("-- Normal", (int)x + 4, (int)y, 20, GREEN);
+    y += 22;
+    DrawText("o Overlap", (int)x + 4, (int)y, 20, ORANGE);
 }
 
 }  // namespace

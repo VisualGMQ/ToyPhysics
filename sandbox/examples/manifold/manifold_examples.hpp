@@ -9,7 +9,6 @@
 #include "toy_physics/geometry/cylinder.hpp"
 #include "toy_physics/geometry/sphere.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -122,15 +121,6 @@ inline GeometryVariant MakeGeometry(
                            ToVec3(state.m_half_extent));
 }
 
-inline const toy_physics::Geometry& GetGeometry(
-    const GeometryVariant& variant) {
-    return std::visit(
-        [](const auto& geometry) -> const toy_physics::Geometry& {
-            return geometry;
-        },
-        variant);
-}
-
 inline std::unique_ptr<toy_physics::Shape> MakeShape(
     const GeometryVariant& variant) {
     return std::visit(
@@ -138,41 +128,6 @@ inline std::unique_ptr<toy_physics::Shape> MakeShape(
             return std::make_unique<toy_physics::Shape>(geometry);
         },
         variant);
-}
-
-inline void ComputeHexPrismWorld(::Vector3 center, ::Vector3 rotation,
-                                 float radius, float half_height,
-                                 std::array<::Vector3, 12>& world) {
-    Matrix matrix = MatrixRotateXYZ(
-        {rotation.x * DEG2RAD, rotation.y * DEG2RAD, rotation.z * DEG2RAD});
-    for (int k = 0; k < 6; ++k) {
-        float angle = k * 60.f * DEG2RAD;
-        ::Vector3 top = {radius * cosf(angle), half_height,
-                         radius * sinf(angle)};
-        ::Vector3 bottom = {radius * cosf(angle), -half_height,
-                            radius * sinf(angle)};
-        world[k] = Vector3Add(center, Vector3Transform(top, matrix));
-        world[k + 6] = Vector3Add(center, Vector3Transform(bottom, matrix));
-    }
-}
-
-inline void DrawHexPrism(const std::array<::Vector3, 12>& world, Color edge,
-                         Color face) {
-    for (int k = 0; k < 6; ++k) {
-        int next = (k + 1) % 6;
-        DrawTriangle3D(world[k], world[next], world[next + 6], face);
-        DrawTriangle3D(world[k], world[next + 6], world[k + 6], face);
-    }
-    for (int k = 1; k < 5; ++k) {
-        DrawTriangle3D(world[0], world[k + 1], world[k], face);
-        DrawTriangle3D(world[6], world[6 + k], world[6 + k + 1], face);
-    }
-    for (int k = 0; k < 6; ++k) {
-        int next = (k + 1) % 6;
-        DrawLine3D(world[k], world[next], edge);
-        DrawLine3D(world[k + 6], world[next + 6], edge);
-        DrawLine3D(world[k], world[k + 6], edge);
-    }
 }
 
 inline void DrawShapeFill(Context& ctx, const ShapeState& state, Color color) {
@@ -392,13 +347,6 @@ inline void ManifoldPairExampleBase::RenderShapeGUI(
     static constexpr float kRowH = kCtrlH + kPad;
     static constexpr float kSecPad = 12.f;
 
-    auto lbl = [](Rectangle rect, const char* text) {
-        int previous = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(rect, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, previous);
-    };
-
     const bool is_box = state.m_kind == manifold_example::ShapeKind::Box;
     const int extra_rows =
         is_box ? 3
@@ -409,56 +357,56 @@ inline void ManifoldPairExampleBase::RenderShapeGUI(
     GuiGroupBox({x, y, kPanelW, group_height}, title);
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &state.m_center.x, -15.f, 15.f);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &state.m_center.y, 0.f, 20.f);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &state.m_center.z, -15.f, 15.f);
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &state.m_rotation.x, -180.f, 180.f);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Yaw");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Yaw");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &state.m_rotation.y, -180.f, 180.f);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Roll");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Roll");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &state.m_rotation.z, -180.f, 180.f);
     y += kRowH;
 
     if (is_box) {
-        lbl({x, y, kLabelW, kCtrlH}, "Size X");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Size X");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
                      nullptr, &state.m_half_extent.x, 0.3f, 5.f);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Size Y");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Size Y");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
                      nullptr, &state.m_half_extent.y, 0.3f, 5.f);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Size Z");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Size Z");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
                      nullptr, &state.m_half_extent.z, 0.3f, 5.f);
         y += kRowH;
     } else if (state.m_kind == manifold_example::ShapeKind::Sphere) {
-        lbl({x, y, kLabelW, kCtrlH}, "Radius");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
                      nullptr, &state.m_radius, 0.3f, 4.f);
         y += kRowH;
     } else {
-        lbl({x, y, kLabelW, kCtrlH}, "Radius");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
                      nullptr, &state.m_radius, 0.3f, 4.f);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Half Height");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Height");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
                      nullptr, &state.m_half_height, 0.3f, 4.f);
         y += kRowH;
@@ -485,24 +433,24 @@ inline void ManifoldPairExampleBase::OnRender2D(float delta_time) {
         y += 24.f;
         DrawText(TextFormat("Depth: %.3f",
                             static_cast<float>(m_manifold.m_penetration_depth)),
-                 static_cast<int>(x) + 4, static_cast<int>(y), 18, GREEN);
+                 static_cast<int>(x) + 4, static_cast<int>(y), 20, GREEN);
         y += 22.f;
         DrawText(TextFormat("Normal: (%.2f, %.2f, %.2f)",
                             m_manifold.m_separate_normal.x(),
                             m_manifold.m_separate_normal.y(),
                             m_manifold.m_separate_normal.z()),
-                 static_cast<int>(x) + 4, static_cast<int>(y), 18, GREEN);
+                 static_cast<int>(x) + 4, static_cast<int>(y), 20, GREEN);
         y += 22.f;
         DrawText("Red: body1 contact", static_cast<int>(x) + 4,
-                 static_cast<int>(y), 18, RED);
+                 static_cast<int>(y), 20, RED);
         y += 20.f;
         DrawText("Green: body2 contact", static_cast<int>(x) + 4,
-                 static_cast<int>(y), 18, GREEN);
+                 static_cast<int>(y), 20, GREEN);
         y += 20.f;
         DrawText("Yellow: contact pair", static_cast<int>(x) + 4,
-                 static_cast<int>(y), 18, GOLD);
+                 static_cast<int>(y), 20, GOLD);
     } else {
-        DrawText("SEPARATED", static_cast<int>(x) + 4, static_cast<int>(y), 22,
+        DrawText("SEPARATED", static_cast<int>(x) + 4, static_cast<int>(y), 20,
                  GRAY);
     }
 }

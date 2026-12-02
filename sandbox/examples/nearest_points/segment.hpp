@@ -56,35 +56,28 @@ inline void SegmentNearestPointExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     // --- Segment ---
     GuiGroupBox({x, y, kPanelW, kRowH * 6 + kSecPad + kPad}, "Segment");
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.y, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Half Length");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Length");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_half_length, 0.5f, 10);
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.x, -90, 90);
     y += kRowH + kSecPad;
@@ -92,9 +85,9 @@ inline void SegmentNearestPointExample::OnRender2D(float delta_time) {
     m_point.RenderGUI(x, y, kPanelW, kLabelW, kCtrlH, "Point P (rel. Segment)");
 
     y += kSecPad;
-    DrawText("o Point P", (int)x + 4, (int)y, 16, RED);
-    y += 16;
-    DrawText("o Nearest Pt", (int)x + 4, (int)y, 16, PURPLE);
-    y += 16;
-    DrawText("-- Nearest Line", (int)x + 4, (int)y, 16, GREEN);
+    DrawText("o Point P", (int)x + 4, (int)y, 20, RED);
+    y += 22;
+    DrawText("o Nearest Pt", (int)x + 4, (int)y, 20, PURPLE);
+    y += 22;
+    DrawText("-- Nearest Line", (int)x + 4, (int)y, 20, GREEN);
 }

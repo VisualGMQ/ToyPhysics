@@ -32,6 +32,7 @@
 #include "examples/rigid/boxes.hpp"
 #include "examples/rigid/joints.hpp"
 #include "examples/rigid/multibody.hpp"
+#include "examples/rigid/rigid_scene_registration.hpp"
 #include "examples/sweep/capsule_capsule.hpp"
 #include "examples/sweep/capsule_convex.hpp"
 #include "examples/sweep/capsule_cylinder.hpp"
@@ -54,6 +55,11 @@
     ctx.RegisterExample<name##Example>(ctx, label);
 
 void registerExamples(Context& ctx) {
+    REGISTER_EXAMPLE(RigidBoxes, "Rigid/Boxes");
+    REGISTER_EXAMPLE(RigidMultiBody, "Rigid/MultiBody");
+    REGISTER_EXAMPLE(RigidJoints, "Rigid/Joints");
+    rigid_examples::RegisterRigidScenes(ctx);
+
     REGISTER_EXAMPLE(SphereNearestPoint, "NearestPoint/Sphere");
     REGISTER_EXAMPLE(CapsuleNearestPoint, "NearestPoint/Capsule");
     REGISTER_EXAMPLE(CylinderNearestPoint, "NearestPoint/Cylinder");
@@ -105,9 +111,6 @@ void registerExamples(Context& ctx) {
     REGISTER_EXAMPLE(Bvh, "BP/BVH");
     REGISTER_EXAMPLE(InteracteBvh, "BP/Interacte BVH");
     REGISTER_EXAMPLE(IncBvh, "BP/Incremental BVH");
-    REGISTER_EXAMPLE(RigidBoxes, "Rigid/Boxes");
-    REGISTER_EXAMPLE(RigidMultiBody, "Rigid/MultiBody");
-    REGISTER_EXAMPLE(RigidJoints, "Rigid/Joints");
     REGISTER_EXAMPLE(RenderTest, "RenderTest");
 }
 

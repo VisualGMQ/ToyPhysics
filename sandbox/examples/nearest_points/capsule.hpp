@@ -51,47 +51,40 @@ inline void CapsuleNearestPointExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     // --- Capsule ---
     GuiGroupBox({x, y, kPanelW, kRowH * 9 + kSecPad + kPad}, "Capsule");
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.y, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Half Height");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Height");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_half_height, 0.5f, 10);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Radius");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_radius, 0.5f, 5);
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.x, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Yaw");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Yaw");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.y, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Roll");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Roll");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.z, -180, 180);
     y += kRowH + kSecPad;
@@ -99,9 +92,9 @@ inline void CapsuleNearestPointExample::OnRender2D(float delta_time) {
     m_point.RenderGUI(x, y, kPanelW, kLabelW, kCtrlH, "Point P (rel. Capsule)");
 
     y += kSecPad;
-    DrawText("o Point P", (int)x + 4, (int)y, 16, RED);
-    y += 16;
-    DrawText("o Nearest Pt", (int)x + 4, (int)y, 16, PURPLE);
-    y += 16;
-    DrawText("-- Nearest Line", (int)x + 4, (int)y, 16, GREEN);
+    DrawText("o Point P", (int)x + 4, (int)y, 20, RED);
+    y += 22;
+    DrawText("o Nearest Pt", (int)x + 4, (int)y, 20, PURPLE);
+    y += 22;
+    DrawText("-- Nearest Line", (int)x + 4, (int)y, 20, GREEN);
 }

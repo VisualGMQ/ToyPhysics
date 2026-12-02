@@ -50,7 +50,7 @@ protected:
 
     void OnSceneUI(float x, float& y) override {
         DrawText("Jenga stack: 40 layers", static_cast<int>(x) + 10,
-                 static_cast<int>(y), 16, WHITE);
+                 static_cast<int>(y), 20, WHITE);
         y += 22.f;
     }
 };

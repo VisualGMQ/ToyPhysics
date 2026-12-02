@@ -1,5 +1,4 @@
 #pragma once
-#include "toy_physics/lowlevel/gjk.hpp"
 #include "example.hpp"
 #include "examples/sweep/util.hpp"
 #include "toy_physics/lowlevel/algorithm.hpp"
@@ -64,47 +63,40 @@ inline void SphereSphereSweepExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 90.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     GuiGroupBox({x, y, kPanelW, kRowH * 5 + kSecPad + kPad}, "Sphere (swept)");
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c1.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c1.y, 0, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c1.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Radius");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r1, 0.2f, 5);
     y += kRowH + kSecPad;
 
     GuiGroupBox({x, y, kPanelW, kRowH * 5 + kSecPad + kPad}, "Sphere (static)");
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c2.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c2.y, 0, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c2.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Radius");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r2, 0.2f, 5);
     y += kRowH + kSecPad;

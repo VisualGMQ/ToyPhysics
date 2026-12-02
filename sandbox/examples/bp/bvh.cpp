@@ -18,8 +18,6 @@ constexpr float kWorldHalfExtent = 75.f;
 
 }  // namespace
 
-void BvhExample::OnUpdate(float delta_time) {}
-
 void BvhExample::rebuildScene() {
     auto& shapes = m_ctx.GetShapes();
 
@@ -319,18 +317,18 @@ void BvhExample::OnRender2D(float delta_time) {
 
     char buf[128];
     snprintf(buf, sizeof(buf), "Objects: %zu", m_ctx.GetShapes().size());
-    DrawText(buf, (int)x, (int)y, 18, BLACK);
+    DrawText(buf, (int)x, (int)y, 20, BLACK);
     y += 22;
     snprintf(buf, sizeof(buf), "Nodes: %zu (leaves: %zu)", m_node_count,
              m_leaf_count);
-    DrawText(buf, (int)x, (int)y, 18, BLACK);
+    DrawText(buf, (int)x, (int)y, 20, BLACK);
     y += 22;
     snprintf(buf, sizeof(buf), "Rebuild: %.2f ms", m_rebuild_time_ms);
-    DrawText(buf, (int)x, (int)y, 18, BLACK);
+    DrawText(buf, (int)x, (int)y, 20, BLACK);
     y += 22;
-    DrawText("Green: leaf AABBs", (int)x, (int)y, 18, BLACK);
+    DrawText("Green: leaf AABBs", (int)x, (int)y, 20, BLACK);
     y += 22;
-    DrawText("Red: internal node AABBs", (int)x, (int)y, 18, BLACK);
+    DrawText("Red: internal node AABBs", (int)x, (int)y, 20, BLACK);
     y += 24;
 
     float tree_h = m_panel.m_bounds.y + m_panel.m_bounds.height - y - 6.f;

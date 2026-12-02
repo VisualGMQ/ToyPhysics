@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <fstream>
 #include <map>
 
 #include "toy_physics/common/log.hpp"
@@ -23,9 +22,6 @@ Context& Context::GetInst() {
 Context::~Context() {}
 
 void Context::Initialize() {
-    m_should_exit = false;
-    m_shape_factory = std::make_unique<toy_physics::ShapeFactory>();
-
     InitWindow(WINDOW_INIT_W, WINDOW_INIT_H, WINDOW_TITLE);
     SetWindowState(FLAG_WINDOW_RESIZABLE);
     SetTargetFPS(20000);
@@ -137,7 +133,7 @@ void Context::showHelpMsg() const {
     if (m_cur_example) {
         example_hint_str = std::string{"Example: "} + m_cur_example->GetName();
     }
-    constexpr size_t font_size = 26;
+    constexpr size_t font_size = 30;
     DrawText(example_hint_str.c_str(), 20, 24, font_size, ORANGE);
     DrawText("Press ESC to quit", 20, 60, font_size, BLACK);
     const std::string camera_mode_text =
@@ -328,12 +324,9 @@ bool Context::isCameraEnable() const {
 }
 
 void Context::Shutdown() {
-    m_should_exit = true;
-
     m_examples.clear();
     m_cur_example = nullptr;
     m_shapes.clear();
-    m_shape_factory.reset();
 
     UnloadModel(m_model_box);
     UnloadModel(m_model_sphere);
@@ -626,41 +619,8 @@ void Context::Update() {
     }
 }
 
-toy_physics::Shape* Context::CreateShape(
-    const toy_physics::BoxGeometry& geometry) {
-    return m_shape_factory->Create(geometry);
-}
-
-toy_physics::Shape* Context::CreateShape(
-    const toy_physics::SphereGeometry& geometry) {
-    return m_shape_factory->Create(geometry);
-}
-
-toy_physics::Shape* Context::CreateShape(
-    const toy_physics::CapsuleGeometry& geometry) {
-    return m_shape_factory->Create(geometry);
-}
-
-toy_physics::Shape* Context::CreateShape(
-    const toy_physics::CylinderGeometry& geometry) {
-    return m_shape_factory->Create(geometry);
-}
-
-toy_physics::Shape* Context::CreateShape(
-    const toy_physics::ConvexHullGeometry& geometry) {
-    return m_shape_factory->Create(geometry);
-}
-
 std::vector<std::unique_ptr<toy_physics::Shape>>& Context::GetShapes() {
     return m_shapes;
-}
-
-bool Context::ShouldExit() const {
-    return m_should_exit;
-}
-
-void Context::Exit() {
-    m_should_exit = true;
 }
 
 void Context::Init() {

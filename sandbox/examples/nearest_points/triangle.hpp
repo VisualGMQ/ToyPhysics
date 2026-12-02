@@ -68,43 +68,36 @@ inline void TriangleNearestPointExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     // --- Triangle ---
     GuiGroupBox({x, y, kPanelW, kRowH * 8 + kSecPad + kPad}, "Triangle");
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.x, -30, 30);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.y, -30, 30);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.z, -30, 30);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Size");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Size");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_size, 0.1f, 15);
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.x, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Yaw");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Yaw");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.y, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Roll");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Roll");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_rotation.z, -180, 180);
     y += kRowH + kSecPad;
@@ -116,7 +109,7 @@ inline void TriangleNearestPointExample::OnRender2D(float delta_time) {
     for (int i = 0; i < 3; ++i) {
         char label[4];
         snprintf(label, sizeof(label), "V%d", i);
-        lbl({x, y, kLabelW, kCtrlH}, label);
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, label);
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &m_v_scale[i], 0.0f, 5);
         y += kRowH;
@@ -125,9 +118,9 @@ inline void TriangleNearestPointExample::OnRender2D(float delta_time) {
 
     m_point.RenderGUI(x, y, kPanelW, kLabelW, kCtrlH, "Point P");
     y += kSecPad;
-    DrawText("o Point P", (int)x + 4, (int)y, 16, RED);
-    y += 16;
-    DrawText("o Nearest Pt", (int)x + 4, (int)y, 16, PURPLE);
-    y += 16;
-    DrawText("-- Nearest Line", (int)x + 4, (int)y, 16, GREEN);
+    DrawText("o Point P", (int)x + 4, (int)y, 20, RED);
+    y += 22;
+    DrawText("o Nearest Pt", (int)x + 4, (int)y, 20, PURPLE);
+    y += 22;
+    DrawText("-- Nearest Line", (int)x + 4, (int)y, 20, GREEN);
 }

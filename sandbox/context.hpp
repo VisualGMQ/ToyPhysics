@@ -8,7 +8,6 @@
 #include <vector>
 
 #include <string>
-#include <unordered_map>
 
 class Context {
 public:
@@ -16,15 +15,12 @@ public:
     static void Destroy();
     static Context& GetInst();
 
-    virtual ~Context();
+    ~Context();
 
     void Initialize();
     void Shutdown();
 
     void Update();
-
-    bool ShouldExit() const;
-    void Exit();
 
     template <typename T, typename... Args>
     void RegisterExample(Args&&... args) {
@@ -34,16 +30,6 @@ public:
         }
         m_examples.emplace_back(std::move(example));
     }
-
-    toy_physics::Shape* CreateShape(const toy_physics::BoxGeometry& geometry);
-    toy_physics::Shape* CreateShape(
-        const toy_physics::SphereGeometry& geometry);
-    toy_physics::Shape* CreateShape(
-        const toy_physics::CapsuleGeometry& geometry);
-    toy_physics::Shape* CreateShape(
-        const toy_physics::CylinderGeometry& geometry);
-    toy_physics::Shape* CreateShape(
-        const toy_physics::ConvexHullGeometry& geometry);
 
     std::vector<std::unique_ptr<toy_physics::Shape>>& GetShapes();
 
@@ -73,7 +59,6 @@ public:
 private:
     static std::unique_ptr<Context> instance;
 
-    std::unique_ptr<toy_physics::ShapeFactory> m_shape_factory;
     std::vector<std::unique_ptr<toy_physics::Shape>> m_shapes;
 
     void renderUpdate();
@@ -84,9 +69,7 @@ private:
     void showHelpMsg() const;
     void renderExampleMenu();
 
-    bool m_should_exit = true;
     Camera3D m_camera = {0};
-    float m_camera_move_speed = 0.001;
     size_t m_camera_mode_index = 0;
     bool m_use_camera = true;
 

@@ -63,38 +63,31 @@ inline void SegSegNearestPointExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     auto segGUI = [&](const char* title, ::Vector3& c, ::Vector3& r,
                       float& half) {
         GuiGroupBox({x, y, kPanelW, kRowH * 7 + kSecPad + kPad}, title);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Center X");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &c.x, -20, 20);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &c.y, -20, 20);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &c.z, -20, 20);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Half Len");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Len");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &half, 0.5f, 10);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &r.x, -90, 90);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Yaw");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Yaw");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &r.y, 0, 360);
         y += kRowH + kSecPad;
@@ -103,9 +96,9 @@ inline void SegSegNearestPointExample::OnRender2D(float delta_time) {
     segGUI("Segment A", m_c1, m_r1, m_half1);
     segGUI("Segment B", m_c2, m_r2, m_half2);
 
-    DrawText("o Segments (Blue)", (int)x + 4, (int)y, 16, BLUE);
-    y += 16;
-    DrawText("o Nearest Pts (White)", (int)x + 4, (int)y, 16, WHITE);
-    y += 16;
-    DrawText("-- Nearest Line (Green)", (int)x + 4, (int)y, 16, GREEN);
+    DrawText("o Segments (Blue)", (int)x + 4, (int)y, 20, BLUE);
+    y += 22;
+    DrawText("o Nearest Pts (White)", (int)x + 4, (int)y, 20, WHITE);
+    y += 22;
+    DrawText("-- Nearest Line (Green)", (int)x + 4, (int)y, 20, GREEN);
 }

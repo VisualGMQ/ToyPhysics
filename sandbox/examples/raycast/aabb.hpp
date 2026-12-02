@@ -47,37 +47,30 @@ inline void AABBRaycastExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     GuiGroupBox({x, y, kPanelW, kRowH * 7 + kSecPad + kPad}, "AABB");
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.y, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Extent X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Extent X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_half_extent.x, 0.5f, 8);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Extent Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Extent Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_half_extent.y, 0.5f, 8);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Extent Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Extent Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_half_extent.z, 0.5f, 8);
     y += kRowH + kSecPad;

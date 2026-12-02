@@ -1,5 +1,6 @@
 #pragma once
 #include "example.hpp"
+#include "examples/bp/shape_editor.hpp"
 #include "examples/bp/util.hpp"
 #include "raylib.h"
 #include "toy_physics/bp/bvh_incresement.hpp"
@@ -19,14 +20,7 @@ public:
     void OnRender2D(float delta_time) override;
 
 private:
-    struct RenderItem {
-        toy_physics::Geometry::Type m_type{};
-        ::Vector3 m_center{};
-        ::Vector3 m_rotation{};
-        ::Vector3 m_half_extent{1, 1, 1};
-        float m_radius{1};
-        float m_height{2};
-    };
+    using RenderItem = bp_util::EditItem;
 
     struct TreeView {
         toy_physics::TightPoolID m_selected{toy_physics::InvalidTightPoolID};
@@ -37,16 +31,12 @@ private:
                     const IncBvhExample& self);
     };
 
-    std::unique_ptr<toy_physics::Shape> createShapeFromItem(
-        const RenderItem& item) const;
-    void applyTransform(size_t index);
     void addShape(RenderItem item);
     void bulkAddShapes(int count);
     void deleteSelectedShape();
     void queueMove(size_t index);
     void applyChanges();
     void pickShape(::Vector2 mouse);
-    float raycastShape(const ::Ray& ray, const RenderItem& item) const;
     void renderCreateSection(float x, float& y, float panelW);
     void renderSelectedSection(float x, float& y, float panelW);
 

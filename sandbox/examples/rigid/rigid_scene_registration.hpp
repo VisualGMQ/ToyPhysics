@@ -11,19 +11,7 @@
 
 namespace rigid_examples {
 
-/**
- * main.cpp is intentionally not modified. Register the extra rigid scenes
- * from the existing RigidBoxes example constructor instead. At that point the
- * Context already has a current example, so registering more examples does not
- * change the startup scene.
- */
 inline void RegisterRigidScenes(Context& ctx) {
-    static bool registered = false;
-    if (registered) {
-        return;
-    }
-    registered = true;
-
     ctx.RegisterExample<RigidBoxStackExample>(ctx, "Rigid/Box Stack");
     ctx.RegisterExample<RigidCardHouseExample>(ctx, "Rigid/Card House");
     ctx.RegisterExample<RigidDominoesExample>(ctx, "Rigid/Dominoes");

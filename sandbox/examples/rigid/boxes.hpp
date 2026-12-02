@@ -1,6 +1,5 @@
 #pragma once
 
-#include "rigid_scene_registration.hpp"
 #include "sim_context.hpp"
 
 #include <algorithm>
@@ -22,7 +21,6 @@ public:
     RigidBoxesExample(Context& ctx, const std::string& name)
         : SimContext{ctx, name} {
         BuildScene();
-        rigid_examples::RegisterRigidScenes(ctx);
     }
 
 protected:
@@ -30,7 +28,6 @@ protected:
         toy_physics::World::Settings settings;
         settings.m_gravity = toy_physics::Vector3{0.f, -9.8f, 0.f};
         settings.m_solver_settings.m_iter_num = 20;
-        settings.m_solver_settings.m_use_warm_start = m_warm_start;
         CreateWorld(settings);
 
         const float base_half_width =
@@ -81,7 +78,7 @@ protected:
 
     void OnSceneUI(float x, float& y) override {
         DrawText(TextFormat("Layers: %d", m_layers), static_cast<int>(x) + 10,
-                 static_cast<int>(y), 16, WHITE);
+                 static_cast<int>(y), 20, WHITE);
         y += 22.f;
 
         GuiSliderBar({x + 10.f, y, 320.f - 20.f, 22.f}, nullptr, nullptr,
@@ -97,25 +94,13 @@ protected:
             ResetScene();
         }
 
-        bool warm_start = m_warm_start;
-        GuiCheckBox({x + 10.f, y, 20.f, 20.f}, "Warm start", &warm_start);
-        if (warm_start != m_warm_start) {
-            m_warm_start = warm_start;
-
-            toy_physics::RigidSolver::Settings solver_settings =
-                m_world->GetSolverSettings();
-            solver_settings.m_use_warm_start = m_warm_start;
-            m_world->ChangeSolverSettings(solver_settings);
-        }
-        y += 30.f;
-
         if (m_layers >= 40) {
             DrawText("Large scenes: prefer a Release build",
-                     static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
+                     static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
         } else {
             DrawText(TextFormat("Slide to change layers (%d-%d)", kMinLayers,
                                 kMaxLayers),
-                     static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
+                     static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
         }
         y += 22.f;
     }
@@ -130,5 +115,4 @@ private:
 
     int m_layers{7};
     float m_layers_slider{7.f};
-    bool m_warm_start{true};
 };

@@ -1,5 +1,4 @@
 #pragma once
-#include "toy_physics/lowlevel/gjk.hpp"
 #include "examples/nearest_points/util.hpp"
 #include "toy_physics/lowlevel/algorithm.hpp"
 #include <array>
@@ -28,63 +27,23 @@ struct SweepControl {
         static constexpr float kSecPad = 12.f;
         float kRowH = ctrlH + kPad;
 
-        auto lbl = [](Rectangle r, const char* text) {
-            int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-            GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-            GuiLabel(r, text);
-            GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-        };
-
         GuiGroupBox({x, y, panelW, kRowH * 4 + kSecPad + kPad}, "Sweep");
         y += kRowH;
 
-        lbl({x, y, labelW, ctrlH}, "Dir Elev");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Dir Elev");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_dir_theta, 0, 360);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Dir Azim");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Dir Azim");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_dir_phi, 0, 360);
         y += kRowH;
-        lbl({x, y, labelW, ctrlH}, "Range");
+        GuiRightLabel({x, y, labelW, ctrlH}, "Range");
         GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                      &m_len, 0.5f, 30);
         y += kRowH + kSecPad;
     }
 };
-
-// hexagonal prism used as the generic convex in the sweep examples
-inline void ComputeHexPrismWorld(::Vector3 center, ::Vector3 rotation,
-                                 float radius, float half_height,
-                                 std::array<::Vector3, 12>& world) {
-    Matrix rot = MatrixRotateXYZ(
-        {rotation.x * DEG2RAD, rotation.y * DEG2RAD, rotation.z * DEG2RAD});
-    for (int k = 0; k < 6; ++k) {
-        float ang = k * 60.f * DEG2RAD;
-        ::Vector3 top = {radius * cosf(ang), half_height, radius * sinf(ang)};
-        ::Vector3 bot = {radius * cosf(ang), -half_height, radius * sinf(ang)};
-        world[k] = Vector3Add(center, Vector3Transform(top, rot));
-        world[k + 6] = Vector3Add(center, Vector3Transform(bot, rot));
-    }
-}
-
-inline void DrawHexPrism(const std::array<::Vector3, 12>& world, Color edge,
-                         Color face) {
-    for (int k = 0; k < 6; ++k) {
-        int k1 = (k + 1) % 6;
-        DrawTriangle3D(world[k], world[k1], world[k1 + 6], face);
-        DrawTriangle3D(world[k], world[k1 + 6], world[k + 6], face);
-    }
-    for (int k = 1; k < 5; ++k) {
-        DrawTriangle3D(world[0], world[k + 1], world[k], face);
-        DrawTriangle3D(world[6], world[6 + k], world[6 + k + 1], face);
-    }
-    for (int k = 0; k < 6; ++k) {
-        DrawLine3D(world[k], world[(k + 1) % 6], edge);
-        DrawLine3D(world[k + 6], world[(k + 1) % 6 + 6], edge);
-        DrawLine3D(world[k], world[k + 6], edge);
-    }
-}
 
 inline void DrawSweepDir(const ::Vector3& from, const ::Vector3& dir,
                          float len) {
@@ -107,36 +66,36 @@ inline void DrawWitness(const ::Vector3& witness1, const ::Vector3& witness2) {
 inline void DrawSweepInfo(int status, toy_physics::real t,
                           const toy_physics::Vector3& nrm, float x, float& y) {
     if (status == 0) {
-        DrawText("MISS", (int)x + 4, (int)y, 26, RED);
+        DrawText("MISS", (int)x + 4, (int)y, 30, RED);
         y += 30;
         return;
     }
     if (status == -1) {
-        DrawText("INITIAL OVERLAP", (int)x + 4, (int)y, 22, ORANGE);
+        DrawText("INITIAL OVERLAP", (int)x + 4, (int)y, 20, ORANGE);
         y += 26;
         return;
     }
     char buf[96];
     snprintf(buf, sizeof(buf), "HIT: t=%.2f n=(%.2f, %.2f, %.2f)", t, nrm.x(),
              nrm.y(), nrm.z());
-    DrawText(buf, (int)x + 4, (int)y, 16, GREEN);
+    DrawText(buf, (int)x + 4, (int)y, 20, GREEN);
     y += 18;
 }
 
 inline void DrawSweepLegend(float x, float& y) {
     y += 8;
-    DrawText("-- Sweep Dir", (int)x + 4, (int)y, 16, GRAY);
-    y += 16;
-    DrawText("o Hit Pt", (int)x + 4, (int)y, 16, RED);
-    y += 16;
-    DrawText("o Witness A (overlap)", (int)x + 4, (int)y, 16, PURPLE);
-    y += 16;
-    DrawText("o Witness B (overlap)", (int)x + 4, (int)y, 16, ORANGE);
-    y += 16;
-    DrawText("-- Witness Line", (int)x + 4, (int)y, 16, YELLOW);
-    y += 16;
-    DrawText("-- Normal", (int)x + 4, (int)y, 16, GREEN);
-    y += 16;
+    DrawText("-- Sweep Dir", (int)x + 4, (int)y, 20, GRAY);
+    y += 22;
+    DrawText("o Hit Pt", (int)x + 4, (int)y, 20, RED);
+    y += 22;
+    DrawText("o Witness A (overlap)", (int)x + 4, (int)y, 20, PURPLE);
+    y += 22;
+    DrawText("o Witness B (overlap)", (int)x + 4, (int)y, 20, ORANGE);
+    y += 22;
+    DrawText("-- Witness Line", (int)x + 4, (int)y, 20, YELLOW);
+    y += 22;
+    DrawText("-- Normal", (int)x + 4, (int)y, 20, GREEN);
+    y += 22;
     DrawText("A sweeps (blue), B static", (int)x + 4, (int)y, 16, DARKGRAY);
 }
 

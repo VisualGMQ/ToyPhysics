@@ -44,16 +44,8 @@ inline ::Vector3 ToEulerDegrees(const toy_physics::Quaternion& q) {
     return ::Vector3{euler.x * RAD2DEG, euler.y * RAD2DEG, euler.z * RAD2DEG};
 }
 
-inline ::Color DimColor(::Color color) {
-    color.r = static_cast<unsigned char>(color.r * 0.55f);
-    color.g = static_cast<unsigned char>(color.g * 0.55f);
-    color.b = static_cast<unsigned char>(color.b * 0.55f);
-    return color;
-}
-
 enum class SimShapeKind {
     Box,
-    Sphere,
     Capsule,
     Cylinder,
     Custom,
@@ -128,11 +120,6 @@ protected:
         toy_physics::real corner_radius =
             toy_physics::BoxGeometry::kDefaultCornerRadius);
 
-    toy_physics::DynamicRigidBody* AddDynamicSphere(
-        toy_physics::real radius, const toy_physics::Vector3& position,
-        const toy_physics::Quaternion& rotation, ::Color color,
-        toy_physics::real friction = 0.6f, toy_physics::real density = 1.f);
-
     toy_physics::DynamicRigidBody* AddDynamicCapsule(
         toy_physics::real radius, toy_physics::real half_height,
         const toy_physics::Vector3& position,
@@ -201,8 +188,6 @@ protected:
     void DrawBodies();
     void DrawJoints();
 
-    [[nodiscard]] toy_physics::World* GetWorld() const { return m_world; }
-
     [[nodiscard]] const std::vector<SimBody>& GetBodyRecords() const {
         return m_bodies;
     }
@@ -219,11 +204,7 @@ protected:
     std::vector<SimBody> m_bodies;
     std::vector<std::unique_ptr<toy_physics::ConvexData>> m_convex_data;
 
-    struct JointRecord {
-        toy_physics::D6Joint* m_joint{};
-    };
-
-    std::vector<JointRecord> m_joint_records;
+    std::vector<toy_physics::D6Joint*> m_joint_records;
     std::vector<std::unique_ptr<toy_physics::D6Joint>> m_owned_joints;
 
     // input / selection
@@ -231,7 +212,6 @@ protected:
     toy_physics::DynamicRigidBody* m_drag_body{};
     toy_physics::Vector3 m_drag_local_anchor{toy_physics::Vector3::Zero()};
     toy_physics::Vector3 m_drag_plane_point{toy_physics::Vector3::Zero()};
-    toy_physics::Vector3 m_drag_plane_normal{toy_physics::Vector3::UnitZ()};
     toy_physics::Vector3 m_drag_target{toy_physics::Vector3::Zero()};
 
     // simulation state
@@ -252,6 +232,8 @@ protected:
     bool m_sleep_enabled{true};
     /// Joint anchor / joint error debug overlay.
     bool m_show_joint_markers{true};
+    /// Bottom edge of the scene UI panel, measured on the previous frame.
+    float m_scene_panel_bottom{0.f};
 
     /// Apply the drag spring force for one physics step.
     void ApplyDragForce(toy_physics::real dt);
@@ -429,28 +411,6 @@ inline toy_physics::DynamicRigidBody* SimContext::AddDynamicBox(
     return body;
 }
 
-inline toy_physics::DynamicRigidBody* SimContext::AddDynamicSphere(
-    toy_physics::real radius, const toy_physics::Vector3& position,
-    const toy_physics::Quaternion& rotation, ::Color color,
-    toy_physics::real friction, toy_physics::real density) {
-    toy_physics::DynamicRigidBody* body = CreateDynamicBody();
-    toy_physics::Shape* shape =
-        m_foundation.CreateShape(toy_physics::SphereGeometry{radius});
-    shape->SetFriction(friction);
-    shape->SetDensity(density);
-    body->AttachShape(*shape);
-    body->Teleport(toy_physics::Transform{position, rotation});
-    AddActorToWorld(*body);
-    m_bodies.push_back(SimBody{body,
-                               SimShapeKind::Sphere,
-                               toy_physics::Vector3::Ones(),
-                               radius,
-                               0,
-                               color,
-                               {}});
-    return body;
-}
-
 inline toy_physics::DynamicRigidBody* SimContext::AddDynamicCapsule(
     toy_physics::real radius, toy_physics::real half_height,
     const toy_physics::Vector3& position,
@@ -578,7 +538,7 @@ inline toy_physics::D6Joint* SimContext::AddJoint(
     toy_physics::D6Joint* raw = joint.get();
     m_owned_joints.push_back(std::move(joint));
     m_world->AddJoint(*raw);
-    m_joint_records.push_back(JointRecord{raw});
+    m_joint_records.push_back(raw);
     return raw;
 }
 
@@ -638,10 +598,7 @@ inline void SimContext::DrawBodies() {
         }
 
         const toy_physics::Transform& transform = body.m_actor->GetTransform();
-        ::Color color = body.m_color;
-        if (body.m_actor->IsSleeping()) {
-            color = DimColor(color);
-        }
+        const ::Color color = body.m_color;
 
         const ::Vector3 center = ToRay(transform.m_position);
         const ::Vector3 rotation = ToEulerDegrees(transform.m_rotation);
@@ -650,9 +607,6 @@ inline void SimContext::DrawBodies() {
             case SimShapeKind::Box:
                 m_ctx.DrawBox(center, rotation, ToRay(body.m_half_extent),
                               color);
-                break;
-            case SimShapeKind::Sphere:
-                m_ctx.DrawSphere(center, rotation, body.m_radius, color);
                 break;
             case SimShapeKind::Capsule:
                 m_ctx.DrawCapsule(center, rotation, body.m_half_height * 2.f,
@@ -672,15 +626,13 @@ inline void SimContext::DrawBodies() {
 }
 
 inline void SimContext::DrawJoints() {
-    for (const JointRecord& record : m_joint_records) {
-        if (record.m_joint == nullptr) {
+    for (toy_physics::D6Joint* joint : m_joint_records) {
+        if (joint == nullptr) {
             continue;
         }
 
-        const toy_physics::Vector3 p1 =
-            record.m_joint->GetWorldFrame1().m_position;
-        const toy_physics::Vector3 p2 =
-            record.m_joint->GetWorldFrame2().m_position;
+        const toy_physics::Vector3 p1 = joint->GetWorldFrame1().m_position;
+        const toy_physics::Vector3 p2 = joint->GetWorldFrame2().m_position;
 
         m_ctx.DrawSphere(ToRay(p1), ::Vector3{0, 0, 0}, 0.06f,
                          ::Color{255, 220, 120, 255});
@@ -774,7 +726,6 @@ inline void SimContext::StartDrag(toy_physics::DynamicRigidBody& body,
     m_drag_local_anchor =
         transform.m_rotation.conjugate() * (hit_point - transform.m_position);
     m_drag_plane_point = hit_point;
-    m_drag_plane_normal = CameraForward();
     m_drag_target = hit_point;
 }
 
@@ -973,8 +924,8 @@ inline void SimContext::DrawCommonPanel() {
 
     DrawText(TextFormat("Bodies: %d  Sleeping: %d",
                         static_cast<int>(m_bodies.size()), sleeping),
-             static_cast<int>(x) + 10, static_cast<int>(y), 18, WHITE);
-    y += 22.f;
+             static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+    y += 24.f;
 
     const char* selected_name = "none";
     if (m_selected != nullptr) {
@@ -984,17 +935,17 @@ inline void SimContext::DrawCommonPanel() {
     DrawText(
         TextFormat("Joints: %d  Selected: %s",
                    static_cast<int>(m_joint_records.size()), selected_name),
-        static_cast<int>(x) + 10, static_cast<int>(y), 18, WHITE);
-    y += 22.f;
+        static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+    y += 24.f;
 
     DrawText(TextFormat("Physics: %.2f ms/frame", m_physics_ms),
-             static_cast<int>(x) + 10, static_cast<int>(y), 18,
+             static_cast<int>(x) + 10, static_cast<int>(y), 20,
              m_physics_ms > 16.f ? WHITE : WHITE);
-    y += 20.f;
+    y += 24.f;
 
     DrawText(TextFormat("Frame: %.1f ms  Steps: %d  FPS: %d",
                         GetFrameTime() * 1000.f, m_steps_last_frame, GetFPS()),
-             static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
+             static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
     y += 24.f;
 
     bool sleep_enabled = m_sleep_enabled;
@@ -1009,8 +960,8 @@ inline void SimContext::DrawCommonPanel() {
 
     float solver_substeps = static_cast<float>(m_solver_substeps);
     DrawText(TextFormat("Solver substeps: %d", m_solver_substeps),
-             static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
-    y += 20.f;
+             static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+    y += 24.f;
     GuiSliderBar({x + 10.f, y, kPanelW - 20.f, 20.f}, nullptr, nullptr,
                  &solver_substeps, 1.f, 8.f);
     m_solver_substeps =
@@ -1019,8 +970,8 @@ inline void SimContext::DrawCommonPanel() {
 
     float velocity_iters = static_cast<float>(m_velocity_iters);
     DrawText(TextFormat("Velocity iters: %d", m_velocity_iters),
-             static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
-    y += 20.f;
+             static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+    y += 24.f;
     GuiSliderBar({x + 10.f, y, kPanelW - 20.f, 20.f}, nullptr, nullptr,
                  &velocity_iters, 1.f, 40.f);
     const int wanted_velocity_iters =
@@ -1038,8 +989,8 @@ inline void SimContext::DrawCommonPanel() {
 
     float position_iters = static_cast<float>(m_position_iters);
     DrawText(TextFormat("Position iters: %d", m_position_iters),
-             static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
-    y += 20.f;
+             static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+    y += 24.f;
     GuiSliderBar({x + 10.f, y, kPanelW - 20.f, 20.f}, nullptr, nullptr,
                  &position_iters, 1.f, 16.f);
     const int wanted_position_iters =
@@ -1059,8 +1010,8 @@ inline void SimContext::DrawCommonPanel() {
     if (m_world != nullptr) {
         float max_correction = static_cast<float>(m_max_position_correction);
         DrawText(TextFormat("Max position correction: %.3f", max_correction),
-                 static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
-        y += 20.f;
+                 static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+        y += 24.f;
         GuiSliderBar({x + 10.f, y, kPanelW - 20.f, 20.f}, nullptr, nullptr,
                      &max_correction, 0.001f, 0.05f);
 
@@ -1084,8 +1035,8 @@ inline void SimContext::DrawCommonPanel() {
     if (m_world != nullptr) {
         float penetration_slop = static_cast<float>(m_penetration_slop);
         DrawText(TextFormat("Penetration slop: %.3f", penetration_slop),
-                 static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
-        y += 20.f;
+                 static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+        y += 24.f;
         GuiSliderBar({x + 10.f, y, kPanelW - 20.f, 20.f}, nullptr, nullptr,
                      &penetration_slop, 0.001f, 0.05f);
 
@@ -1131,14 +1082,26 @@ inline void SimContext::DrawCommonPanel() {
     y += 38.f;
 
     DrawText("LMB: select   Ctrl+LMB: drag", static_cast<int>(x) + 10,
-             static_cast<int>(y), 16, WHITE);
-    y += 20.f;
+             static_cast<int>(y), 20, WHITE);
+    y += 24.f;
     DrawText("K: push along camera ray   Esc: deselect",
-             static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
-    y += 20.f;
+             static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
+    y += 24.f;
 
-    y = 80.f + 600.f + 10.f;
+    // Scene specific controls sit below the main panel. Their height is only
+    // known after they are laid out, so the background uses the extent
+    // measured on the previous frame.
+    const float scene_top = 80.f + 600.f + 10.f;
+    if (m_scene_panel_bottom > scene_top) {
+        DrawRectangleRec(
+            Rectangle{x, scene_top, kPanelW,
+                      m_scene_panel_bottom - scene_top + 10.f},
+            Color{0, 0, 0, 220});
+    }
+
+    y = scene_top;
     OnSceneUI(x, y);
+    m_scene_panel_bottom = y;
 
     GuiSetStyle(DEFAULT, TEXT_COLOR_NORMAL, prev_text_normal);
     GuiSetStyle(DEFAULT, TEXT_COLOR_FOCUSED, prev_text_focused);

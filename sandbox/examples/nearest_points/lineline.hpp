@@ -60,34 +60,27 @@ inline void LineLineNearestPointExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     auto lineGUI = [&](const char* title, ::Vector3& pt, float& elev,
                        float& azim) {
         GuiGroupBox({x, y, kPanelW, kRowH * 6 + kSecPad + kPad}, title);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Point X");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Point X");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &pt.x, -20, 20);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Point Y");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Point Y");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &pt.y, -20, 20);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Point Z");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Point Z");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &pt.z, -20, 20);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Dir Elev");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Dir Elev");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &elev, -90, 90);
         y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Dir Azim");
+        GuiRightLabel({x, y, kLabelW, kCtrlH}, "Dir Azim");
         GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &azim, 0, 360);
         y += kRowH + kSecPad;
@@ -96,9 +89,9 @@ inline void LineLineNearestPointExample::OnRender2D(float delta_time) {
     lineGUI("Line A", m_p, m_theta1, m_phi1);
     lineGUI("Line B", m_q, m_theta2, m_phi2);
 
-    DrawText("o Lines (Blue)", (int)x + 4, (int)y, 16, BLUE);
-    y += 16;
-    DrawText("o Nearest Pts (White)", (int)x + 4, (int)y, 16, WHITE);
-    y += 16;
-    DrawText("-- Nearest Line (Green)", (int)x + 4, (int)y, 16, GREEN);
+    DrawText("o Lines (Blue)", (int)x + 4, (int)y, 20, BLUE);
+    y += 22;
+    DrawText("o Nearest Pts (White)", (int)x + 4, (int)y, 20, WHITE);
+    y += 22;
+    DrawText("-- Nearest Line (Green)", (int)x + 4, (int)y, 20, GREEN);
 }

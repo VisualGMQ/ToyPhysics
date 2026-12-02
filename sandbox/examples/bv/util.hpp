@@ -1,5 +1,6 @@
 #pragma once
 #include "toy_physics/common/math.hpp"
+#include "toy_physics/geometry/bounding_box.hpp"
 #include "examples/nearest_points/util.hpp"
 #include "raygui.h"
 #include "raylib.h"
@@ -26,21 +27,16 @@ inline void DrawAABBWire(const toy_physics::AABB& bv) {
 
 inline void RenderRotationGUI(float x, float& y, float panelW, float labelW,
                               float ctrlH, ::Vector3& rot) {
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-    lbl({x, y, labelW, ctrlH}, "Rot X");
+
+    GuiRightLabel({x, y, labelW, ctrlH}, "Rot X");
     GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                  &rot.x, -180, 180);
     y += ctrlH + 6.f;
-    lbl({x, y, labelW, ctrlH}, "Rot Y");
+    GuiRightLabel({x, y, labelW, ctrlH}, "Rot Y");
     GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                  &rot.y, -180, 180);
     y += ctrlH + 6.f;
-    lbl({x, y, labelW, ctrlH}, "Rot Z");
+    GuiRightLabel({x, y, labelW, ctrlH}, "Rot Z");
     GuiSliderBar({x + labelW, y, panelW - labelW, ctrlH}, nullptr, nullptr,
                  &rot.z, -180, 180);
     y += ctrlH + 6.f;

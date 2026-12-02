@@ -1,5 +1,6 @@
 #pragma once
 #include "example.hpp"
+#include "examples/bp/shape_editor.hpp"
 #include "examples/bp/util.hpp"
 #include "raylib.h"
 #include "toy_physics/bp/bvh_topdown.hpp"
@@ -12,19 +13,11 @@ class BvhExample : public IExample {
 public:
     using IExample::IExample;
 
-    void OnUpdate(float delta_time) override;
     void OnRender3D(float delta_time) override;
     void OnRender2D(float delta_time) override;
 
 private:
-    struct RenderItem {
-        toy_physics::Geometry::Type m_type{};
-        ::Vector3 m_center{};
-        ::Vector3 m_rotation{};
-        ::Vector3 m_half_extent{};
-        float m_radius{};
-        float m_height{};
-    };
+    using RenderItem = bp_util::EditItem;
 
     void rebuildScene();
     void rebuildBvh();

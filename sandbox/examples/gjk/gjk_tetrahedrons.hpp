@@ -1,4 +1,5 @@
 #pragma once
+#include "examples/tetrahedron_util.hpp"
 #include "toy_physics/lowlevel/algorithm.hpp"
 #include "example.hpp"
 #include "examples/nearest_points/util.hpp"
@@ -27,31 +28,6 @@ inline void GjkTetrahedronsExample::OnUpdate(float delta_time) {
     if (m_success_timer > 0) m_success_timer -= delta_time;
 }
 
-inline ::Vector3 ComputeTetVertex(::Vector3 c, ::Vector3 rot, float size,
-                                  float scale, ::Vector3 local) {
-    ::Vector3 l = {local.x * scale * size, local.y * scale * size,
-                   local.z * scale * size};
-    Matrix m =
-        MatrixRotateXYZ({rot.x * DEG2RAD, rot.y * DEG2RAD, rot.z * DEG2RAD});
-    return Vector3Add(c, Vector3Transform(l, m));
-}
-
-inline void DrawTetFaces(::Vector3 w[4], Color clr) {
-    int faces[4][3] = {
-        {1, 2, 3},
-        {0, 3, 2},
-        {0, 1, 3},
-        {0, 2, 1},
-    };
-    for (int i = 0; i < 4; ++i)
-        DrawTriangle3D(w[faces[i][0]], w[faces[i][1]], w[faces[i][2]], clr);
-}
-
-inline void DrawTetEdges(::Vector3 w[4], Color clr) {
-    for (int i = 0; i < 4; ++i)
-        for (int j = i + 1; j < 4; ++j) DrawLine3D(w[i], w[j], clr);
-}
-
 inline void GjkTetrahedronsExample::OnRender3D(float delta_time) {
     ::Vector3 local[4] = {
         { 1,  1,  1},
@@ -68,14 +44,8 @@ inline void GjkTetrahedronsExample::OnRender3D(float delta_time) {
 
     Color c = m_result ? RED : BLUE;
     Color faceColor = m_result ? Color{255, 0, 0, 51} : Color{0, 0, 255, 51};
-    DrawTetFaces(w1, faceColor);
-    DrawTetFaces(w2, faceColor);
-    DrawTetEdges(w1, c);
-    DrawTetEdges(w2, c);
-    for (int i = 0; i < 4; ++i) {
-        ::DrawSphere(w1[i], 0.2f, c);
-        ::DrawSphere(w2[i], 0.2f, c);
-    }
+    DrawTetrahedron(w1, c, faceColor);
+    DrawTetrahedron(w2, c, faceColor);
 
     if (!m_has_points) return;
 
@@ -141,77 +111,19 @@ inline void GjkTetrahedronsExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
-    auto tetGUI = [&](const char* title, ::Vector3& c, ::Vector3& r, float& sz,
-                      float* sc) {
-        GuiGroupBox({x, y, kPanelW, kRowH * 13 + kSecPad + kPad}, title);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Center X");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &c.x, -15, 15);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Center Y");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &c.y, -0, 20);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Center Z");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &c.z, -15, 15);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Size");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &sz, 1.f, 8);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Pitch");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &r.x, -180, 180);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Yaw");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &r.y, -180, 180);
-        y += kRowH;
-        lbl({x, y, kLabelW, kCtrlH}, "Roll");
-        GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                     nullptr, &r.z, -180, 180);
-        y += kRowH + kSecPad;
-        for (int i = 0; i < 4; ++i) {
-            char buf[8];
-            snprintf(buf, sizeof(buf), "V%d", i);
-            lbl({x, y, kLabelW, kCtrlH}, buf);
-            GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr,
-                         nullptr, &sc[i], 0.3f, 2.5f);
-            y += kRowH;
-        }
-        y += kSecPad;
-    };
-
-    tetGUI("Tetrahedron A", m_c1, m_r1, m_size1, m_scale1);
-    tetGUI("Tetrahedron B", m_c2, m_r2, m_size2, m_scale2);
+    TetControlPanel(x, y, "Tetrahedron A", m_c1, m_r1, m_size1, m_scale1);
+    TetControlPanel(x, y, "Tetrahedron B", m_c2, m_r2, m_size2, m_scale2);
 
     y += 4;
     Color textClr = m_result ? RED : GREEN;
-    DrawText(m_result ? "INTERSECT" : "SEPARATED", (int)x + 4, (int)y, 26,
+    DrawText(m_result ? "INTERSECT" : "SEPARATED", (int)x + 4, (int)y, 30,
              textClr);
 
     y += 32;
     if (GuiButton({x + 4, y, kPanelW - 8, kCtrlH}, "Copy Info")) {
-        char buf[1024];
-        snprintf(
-            buf, sizeof(buf),
-            R"({"tetrahedron1":{"x1":%.2f,"y1":%.2f,"z1":%.2f,"x2":%.2f,"y2":%.2f,"z2":%.2f,"x3":%.2f,"y3":%.2f,"z3":%.2f,"x4":%.2f,"y4":%.2f,"z4":%.2f},"tetrahedron2":{"x1":%.2f,"y1":%.2f,"z1":%.2f,"x2":%.2f,"y2":%.2f,"z2":%.2f,"x3":%.2f,"y3":%.2f,"z3":%.2f,"x4":%.2f,"y4":%.2f,"z4":%.2f}})",
-            w1[0].x, w1[0].y, w1[0].z, w1[1].x, w1[1].y, w1[1].z, w1[2].x,
-            w1[2].y, w1[2].z, w1[3].x, w1[3].y, w1[3].z, w2[0].x, w2[0].y,
-            w2[0].z, w2[1].x, w2[1].y, w2[1].z, w2[2].x, w2[2].y, w2[2].z,
-            w2[3].x, w2[3].y, w2[3].z);
-        SetClipboardText(buf);
+        CopyTetrahedrons(w1, w2);
         m_success_timer = 1.0f;
     }
     if (m_success_timer > 0)
-        DrawText("Copy Success", (int)x + 4, (int)y + (int)kRowH, 18, GREEN);
+        DrawText("Copy Success", (int)x + 4, (int)y + (int)kRowH, 20, GREEN);
 }

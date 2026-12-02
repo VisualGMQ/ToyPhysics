@@ -43,7 +43,7 @@ const DynamicRigidBody* RigidActor::AsDynamic() const {
 }
 
 const StaticRigidBody* RigidActor::AsStatic() const {
-    if (GetType() == Type::Dynamic) {
+    if (GetType() == Type::Static) {
         return static_cast<const StaticRigidBody*>(this);
     }
     return nullptr;

@@ -79,33 +79,26 @@ inline void PlaneRaycastExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     GuiGroupBox({x, y, kPanelW, kRowH * 6 + kSecPad + kPad}, "Plane");
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.y, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_center.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Normal Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Normal Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_pitch, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Normal Yaw");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Normal Yaw");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH},
                  nullptr, nullptr, &m_yaw, -180, 180);
     y += kRowH + kSecPad;
@@ -115,9 +108,9 @@ inline void PlaneRaycastExample::OnRender2D(float delta_time) {
     if (m_hit) {
         char buf[96];
         snprintf(buf, sizeof(buf), "PLANE HIT: dist=%.2f", m_plane_hit.m_dist);
-        DrawText(buf, (int)x + 4, (int)y, 18, GREEN);
+        DrawText(buf, (int)x + 4, (int)y, 20, GREEN);
     } else {
-        DrawText("MISS", (int)x + 4, (int)y, 26, RED);
+        DrawText("MISS", (int)x + 4, (int)y, 30, RED);
     }
     y += 32;
     DrawRayLegend(x, y);

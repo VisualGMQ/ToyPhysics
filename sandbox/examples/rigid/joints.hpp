@@ -265,10 +265,10 @@ protected:
 
     void OnSceneUI(float x, float& y) override {
         DrawText("weld / ball / hinge / slider / limited / chain",
-                 static_cast<int>(x) + 10, static_cast<int>(y), 16, WHITE);
+                 static_cast<int>(x) + 10, static_cast<int>(y), 20, WHITE);
         y += 20.f;
         DrawText("friction / motor / motor + limit", static_cast<int>(x) + 10,
-                 static_cast<int>(y), 16, WHITE);
+                 static_cast<int>(y), 20, WHITE);
         y += 24.f;
 
         if (GuiButton({x + 10.f, y, 320.f - 20.f, 30.f}, "Kick")) {

@@ -43,15 +43,8 @@ inline void TriangleBVExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 100.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     auto slider3 = [&](float& yy, const char* title, ::Vector3& v) {
-        lbl({x, yy, kLabelW, kCtrlH}, title);
+        GuiRightLabel({x, yy, kLabelW, kCtrlH}, title);
         GuiSliderBar({x + kLabelW, yy, kPanelW - kLabelW, kCtrlH},
                      nullptr, nullptr, &v.x, -5, 5);
         yy += kRowH;
@@ -66,15 +59,15 @@ inline void TriangleBVExample::OnRender2D(float delta_time) {
     GuiGroupBox({x, y, kPanelW, kRowH * 13 + 30}, "Triangle");
     y += kRowH;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_center.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_center.y, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_center.z, -20, 20);
     y += kRowH;

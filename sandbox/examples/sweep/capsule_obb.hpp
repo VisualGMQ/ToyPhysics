@@ -75,84 +75,77 @@ inline void CapsuleOBBSweepExample::OnRender2D(float delta_time) {
     float x = (float)GetScreenWidth() - kPanelW - kPanelX;
     float y = 90.f;
 
-    auto lbl = [](Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     GuiGroupBox({x, y, kPanelW, kRowH * 9 + kSecPad + kPad},
                 "Capsule (swept)");
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c1.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c1.y, 0, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c1.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Half Height");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Height");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_hh1, 0.5f, 8);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Radius");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_rv1, 0.2f, 5);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r1.x, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Yaw");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Yaw");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r1.y, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Roll");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Roll");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r1.z, -180, 180);
     y += kRowH + kSecPad;
 
     GuiGroupBox({x, y, kPanelW, kRowH * 10 + kSecPad + kPad}, "OBB (static)");
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c2.x, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c2.y, 0, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Center Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Center Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_c2.z, -20, 20);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Extent X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Extent X");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_half2.x, 0.5f, 8);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Extent Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Extent Y");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_half2.y, 0.5f, 8);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Extent Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Extent Z");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_half2.z, 0.5f, 8);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Pitch");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pitch");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r2.x, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Yaw");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Yaw");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r2.y, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Roll");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Roll");
     GuiSliderBar({x + kLabelW, y, kPanelW - kLabelW, kCtrlH}, nullptr, nullptr,
                  &m_r2.z, -180, 180);
     y += kRowH + kSecPad;

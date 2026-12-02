@@ -1,6 +1,9 @@
 # ToyPhysics
 
-For learning game physics engine
+For learning game physics engine.
+
+[Click here to view online demo](https://visualgmq.github.io/projects/toy_physics/finish_rigid/sandbox.html)
+
 
 ## How To Build
 

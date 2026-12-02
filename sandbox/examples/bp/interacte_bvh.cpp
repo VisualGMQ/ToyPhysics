@@ -13,7 +13,6 @@ constexpr float kCtrlH = 26.f;
 constexpr float kPad = 4.f;
 constexpr float kRowH = kCtrlH + kPad;
 constexpr float kSecPad = 12.f;
-constexpr float kRayLen = 1000.f;
 
 }  // namespace
 
@@ -39,7 +38,7 @@ void InteracteBvhExample::pickShape(::Vector2 mouse) {
     float best_dist = 0;
     int best_index = -1;
     for (size_t i = 0; i < m_render_items.size(); ++i) {
-        float dist = raycastShape(ray, m_render_items[i]);
+        float dist = bp_util::RaycastShape(ray, m_render_items[i]);
         if (dist >= 0 && (best_index < 0 || dist < best_dist)) {
             best_dist = dist;
             best_index = static_cast<int>(i);
@@ -48,102 +47,15 @@ void InteracteBvhExample::pickShape(::Vector2 mouse) {
     m_selected_shape = best_index;
 }
 
-float InteracteBvhExample::raycastShape(const ::Ray& ray,
-                                        const RenderItem& item) const {
-    using toy_physics::Vector3;
-
-    switch (item.m_type) {
-        case toy_physics::Geometry::Type::Sphere: {
-            ::RayCollision hit =
-                GetRayCollisionSphere(ray, item.m_center, item.m_radius);
-            return hit.hit ? hit.distance : -1.f;
-        }
-        case toy_physics::Geometry::Type::Box: {
-            toy_physics::Quaternion q = EulerToQuat(item.m_rotation);
-            Vector3 lo =
-                q.conjugate() * (ToVec3(ray.position) - ToVec3(item.m_center));
-            Vector3 ld = q.conjugate() * ToVec3(ray.direction);
-            ::Ray local_ray{FromVec3(lo), FromVec3(ld)};
-            ::BoundingBox box{
-                {-item.m_half_extent.x, -item.m_half_extent.y,
-                 -item.m_half_extent.z},
-                { item.m_half_extent.x,  item.m_half_extent.y,
-                 item.m_half_extent.z }
-            };
-            ::RayCollision hit = GetRayCollisionBox(local_ray, box);
-            return hit.hit ? hit.distance : -1.f;
-        }
-        case toy_physics::Geometry::Type::Capsule:
-        case toy_physics::Geometry::Type::Cylinder: {
-            toy_physics::Quaternion q = EulerToQuat(item.m_rotation);
-            Vector3 axis = q * Vector3::UnitY();
-            Vector3 center = ToVec3(item.m_center);
-            Vector3 half = axis * (item.m_height * 0.5f);
-
-            Vector3 r1 = ToVec3(ray.position);
-            Vector3 r2 = r1 + ToVec3(ray.direction) * kRayLen;
-            auto [p_on_ray, p_on_axis] = toy_physics::GetSegSegNearestPoints(
-                r1, r2, center + half, center - half);
-
-            toy_physics::real dist = (p_on_ray - p_on_axis).norm();
-            if (dist > item.m_radius) {
-                return -1.f;
-            }
-            if (item.m_type == toy_physics::Geometry::Type::Cylinder) {
-                toy_physics::real s = (p_on_axis - center).dot(axis);
-                if (std::abs(s) > item.m_height * 0.5f) {
-                    return -1.f;
-                }
-            }
-            return (p_on_ray - r1).norm();
-        }
-        default:
-            return -1.f;
-    }
-}
-
-std::unique_ptr<toy_physics::Shape> InteracteBvhExample::createShapeFromItem(
-    const RenderItem& item) const {
-    switch (item.m_type) {
-        case toy_physics::Geometry::Type::Sphere:
-            return std::make_unique<toy_physics::Shape>(
-                toy_physics::SphereGeometry{item.m_radius});
-        case toy_physics::Geometry::Type::Box:
-            return std::make_unique<toy_physics::Shape>(
-                toy_physics::BoxGeometry{
-                    toy_physics::Vector3{item.m_half_extent.x,
-                                         item.m_half_extent.y,
-                                         item.m_half_extent.z}
-            });
-        case toy_physics::Geometry::Type::Capsule:
-            return std::make_unique<toy_physics::Shape>(
-                toy_physics::CapsuleGeometry{item.m_radius,
-                                             item.m_height * 0.5f});
-        case toy_physics::Geometry::Type::Cylinder:
-            return std::make_unique<toy_physics::Shape>(
-                toy_physics::CylinderGeometry{item.m_radius,
-                                              item.m_height * 0.5f});
-        default:
-            return nullptr;
-    }
-}
-
-void InteracteBvhExample::applyTransform(size_t index) {
-    const RenderItem& item = m_render_items[index];
-    m_shapes[index]->SetLocalTransform(
-        toy_physics::Vector3{item.m_center.x, item.m_center.y, item.m_center.z},
-        EulerToQuat(item.m_rotation));
-}
-
 void InteracteBvhExample::addShape(RenderItem item) {
-    auto shape = createShapeFromItem(item);
+    auto shape = bp_util::CreateShapeFromItem(item);
     if (!shape) {
         return;
     }
     auto* raw = shape.get();
     m_shapes.push_back(std::move(shape));
     m_render_items.push_back(item);
-    applyTransform(m_shapes.size() - 1);
+    bp_util::ApplyTransform(m_render_items.back(), *m_shapes.back());
 
     // deferred until the next Rebuild BVH
     m_broad_phase->AddObjects(std::span<toy_physics::Shape>{raw, 1});
@@ -172,7 +84,7 @@ void InteracteBvhExample::recreateSelectedShape() {
         return;
     }
 
-    auto fresh = createShapeFromItem(m_render_items[m_selected_shape]);
+    auto fresh = bp_util::CreateShapeFromItem(m_render_items[m_selected_shape]);
     if (!fresh) {
         return;
     }
@@ -183,7 +95,7 @@ void InteracteBvhExample::recreateSelectedShape() {
         std::span<toy_physics::Shape>{m_shapes[m_selected_shape].get(), 1});
     m_graveyard.push_back(std::move(m_shapes[m_selected_shape]));
     m_shapes[m_selected_shape] = std::move(fresh);
-    applyTransform(m_selected_shape);
+    bp_util::ApplyTransform(m_render_items[m_selected_shape], *m_shapes[m_selected_shape]);
 
     m_broad_phase->AddObjects(
         std::span<toy_physics::Shape>{m_shapes[m_selected_shape].get(), 1});
@@ -374,38 +286,31 @@ void InteracteBvhExample::renderSelectedSection(float x, float& y,
                 "Selected Shape");
     y += kRowH;
 
-    auto lbl = [](::Rectangle r, const char* text) {
-        int prev = GuiGetStyle(LABEL, TEXT_ALIGNMENT);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
-        GuiLabel(r, text);
-        GuiSetStyle(LABEL, TEXT_ALIGNMENT, prev);
-    };
-
     float px = item.m_center.x, py = item.m_center.y, pz = item.m_center.z;
     float rx = item.m_rotation.x, ry = item.m_rotation.y,
           rz = item.m_rotation.z;
 
-    lbl({x, y, kLabelW, kCtrlH}, "Pos X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pos X");
     GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr, nullptr,
                  &px, -50, 50);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Pos Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pos Y");
     GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr, nullptr,
                  &py, -50, 50);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Pos Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Pos Z");
     GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr, nullptr,
                  &pz, -50, 50);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Rot X");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Rot X");
     GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr, nullptr,
                  &rx, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Rot Y");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Rot Y");
     GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr, nullptr,
                  &ry, -180, 180);
     y += kRowH;
-    lbl({x, y, kLabelW, kCtrlH}, "Rot Z");
+    GuiRightLabel({x, y, kLabelW, kCtrlH}, "Rot Z");
     GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr, nullptr,
                  &rz, -180, 180);
     y += kRowH;
@@ -415,7 +320,7 @@ void InteracteBvhExample::renderSelectedSection(float x, float& y,
         ry != item.m_rotation.y || rz != item.m_rotation.z) {
         item.m_center = {px, py, pz};
         item.m_rotation = {rx, ry, rz};
-        applyTransform(sel);
+        bp_util::ApplyTransform(m_render_items[sel], *m_shapes[sel]);
     }
 
     bool geometry_changed = false;
@@ -423,15 +328,15 @@ void InteracteBvhExample::renderSelectedSection(float x, float& y,
         case toy_physics::Geometry::Type::Box: {
             float hx = item.m_half_extent.x, hy = item.m_half_extent.y,
                   hz = item.m_half_extent.z;
-            lbl({x, y, kLabelW, kCtrlH}, "Half X");
+            GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half X");
             GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr,
                          nullptr, &hx, 0.1f, 10);
             y += kRowH;
-            lbl({x, y, kLabelW, kCtrlH}, "Half Y");
+            GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Y");
             GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr,
                          nullptr, &hy, 0.1f, 10);
             y += kRowH;
-            lbl({x, y, kLabelW, kCtrlH}, "Half Z");
+            GuiRightLabel({x, y, kLabelW, kCtrlH}, "Half Z");
             GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr,
                          nullptr, &hz, 0.1f, 10);
             y += kRowH;
@@ -445,11 +350,11 @@ void InteracteBvhExample::renderSelectedSection(float x, float& y,
         case toy_physics::Geometry::Type::Capsule:
         case toy_physics::Geometry::Type::Cylinder: {
             float r = item.m_radius, h = item.m_height;
-            lbl({x, y, kLabelW, kCtrlH}, "Radius");
+            GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
             GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr,
                          nullptr, &r, 0.1f, 10);
             y += kRowH;
-            lbl({x, y, kLabelW, kCtrlH}, "Height");
+            GuiRightLabel({x, y, kLabelW, kCtrlH}, "Height");
             GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr,
                          nullptr, &h, 0.1f, 10);
             y += kRowH;
@@ -462,7 +367,7 @@ void InteracteBvhExample::renderSelectedSection(float x, float& y,
         }
         default: {
             float r = item.m_radius;
-            lbl({x, y, kLabelW, kCtrlH}, "Radius");
+            GuiRightLabel({x, y, kLabelW, kCtrlH}, "Radius");
             GuiSliderBar({x + kLabelW + kPad, y, kSliderW, kCtrlH}, nullptr,
                          nullptr, &r, 0.1f, 10);
             y += kRowH;
@@ -496,11 +401,11 @@ void InteracteBvhExample::OnRender2D(float delta_time) {
 
     char buf[128];
     snprintf(buf, sizeof(buf), "Objects: %zu", m_shapes.size());
-    DrawText(buf, (int)x + 4, (int)y, 18, BLACK);
+    DrawText(buf, (int)x + 4, (int)y, 20, BLACK);
     y += 22;
     snprintf(buf, sizeof(buf), "Nodes: %zu (leaves: %zu)", m_node_count,
              m_leaf_count);
-    DrawText(buf, (int)x + 4, (int)y, 18, BLACK);
+    DrawText(buf, (int)x + 4, (int)y, 20, BLACK);
     y += 24;
 
     float tree_h = m_panel.m_bounds.y + m_panel.m_bounds.height - y - 6.f;
