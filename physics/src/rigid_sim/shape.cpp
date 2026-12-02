@@ -32,8 +32,13 @@ Geometry::Type Shape::GetType() const {
 void Shape::SetLocalTransform(const Transform& transform) {
     m_local_transform = transform;
     if (m_owner) {
+        m_owner->WakeUp();
         updateByOwnerTransform();
         m_owner->RefreshBoundingBox();
+
+        if (DynamicRigidBody* body = m_owner->AsDynamic()) {
+            body->ResetSleepTest();
+        }
     } else {
         m_transform = transform;
         rebuildBV();
@@ -120,7 +125,10 @@ void Shape::SetDensity(real density) {
     m_density = density;
 
     if (m_owner != nullptr && m_owner->GetType() == RigidActor::Type::Dynamic) {
-        m_owner->AsDynamic()->ensureMassProperties();
+        DynamicRigidBody* body = m_owner->AsDynamic();
+        body->WakeUp();
+        body->ensureMassProperties();
+        body->ResetSleepTest();
     }
 }
 

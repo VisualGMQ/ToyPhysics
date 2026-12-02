@@ -374,8 +374,6 @@ void Context::renderUpdate() {
         if (m_cur_example) {
             m_cur_example->OnRender3D(GetFrameTime());
         }
-
-        DrawGrid(1000, 1.0f);
     }
     EndMode3D();
 

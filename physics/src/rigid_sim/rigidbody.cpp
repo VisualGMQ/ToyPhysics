@@ -3,6 +3,7 @@
 #include "toy_physics/common/check.hpp"
 #include "toy_physics/foundation.hpp"
 #include "toy_physics/geometry/mass_property.hpp"
+#include "toy_physics/lowlevel/bv.hpp"
 #include "toy_physics/rigid_sim/shape.hpp"
 #include "toy_physics/world.hpp"
 
@@ -57,6 +58,7 @@ TightPoolID RigidActor::GetID() const {
 }
 
 void RigidActor::Teleport(const Transform& transform) {
+    WakeUp();
     m_transform = transform;
 
     for (auto shape : m_shapes) {
@@ -96,6 +98,7 @@ std::span<Shape* const> RigidActor::GetShapes() const {
 }
 
 void RigidActor::AttachShape(Shape& shape) {
+    WakeUp();
     m_shapes.push_back(&shape);
     shape.attachToActor(this);
 
@@ -119,7 +122,42 @@ World* RigidActor::GetWorld() const {
     return m_world;
 }
 
+bool RigidActor::IsSleeping() const {
+    return m_sleeping;
+}
+
+bool RigidActor::IsSleepAllowed() const {
+    return m_sleep_allowed;
+}
+
+void RigidActor::SetSleepAllowed(bool allowed) {
+    if (m_sleep_allowed == allowed) {
+        return;
+    }
+
+    m_sleep_allowed = allowed;
+
+    if (!allowed && m_sleeping) {
+        WakeUp();
+    }
+}
+
+void RigidActor::WakeUp() {
+    if (!m_sleeping) {
+        return;
+    }
+
+    if (m_world != nullptr) {
+        m_world->wakeUpIsland(*this);
+        return;
+    }
+
+    m_sleeping = false;
+    m_island_id = 0;
+}
+
 void RigidActor::RemoveShape(size_t index) {
+    WakeUp();
     Shape* shape = m_shapes[index];
     m_shapes.erase(m_shapes.begin() + index);
 
@@ -142,21 +180,25 @@ Vector3 DynamicRigidBody::GetAngularVelocity() const {
 }
 
 void DynamicRigidBody::SetVelocity(const Vector3& velocity) {
+    WakeUp();
     m_velocity = velocity;
 }
 
 void DynamicRigidBody::SetAngularVelocity(const Vector3& angular_velocity) {
+    WakeUp();
     m_angular_velocity = angular_velocity;
 }
 
 void DynamicRigidBody::AttachShape(Shape& shape) {
     RigidActor::AttachShape(shape);
     ensureMassProperties();
+    ResetSleepTest();
 }
 
 void DynamicRigidBody::RemoveShape(size_t index) {
     RigidActor::RemoveShape(index);
     ensureMassProperties();
+    ResetSleepTest();
 }
 
 const RigidBodyMassProperties& DynamicRigidBody::GetMassProperties() const {
@@ -181,16 +223,19 @@ Vector3 DynamicRigidBody::GetVelocityAt(const Vector3& world_point) const {
 }
 
 void DynamicRigidBody::ApplyImpulse(const Vector3& impulse, const Vector3& r) {
+    WakeUp();
     m_velocity += impulse * m_mp.m_inv_mass;
     m_angular_velocity += MultiplyInvInertiaWorld(r.cross(impulse));
 }
 
 void DynamicRigidBody::ApplyForce(const Vector3& force) {
+    WakeUp();
     m_force += force;
 }
 
 void DynamicRigidBody::ApplyForceAtPoint(const Vector3& force,
                                          const Vector3& world_point) {
+    WakeUp();
     m_force += force;
 
     const Vector3 r = world_point - GetCenterOfMassPosition();
@@ -198,6 +243,7 @@ void DynamicRigidBody::ApplyForceAtPoint(const Vector3& force,
 }
 
 void DynamicRigidBody::ApplyTorque(const Vector3& torque) {
+    WakeUp();
     m_torque += torque;
 }
 
@@ -222,6 +268,83 @@ struct ShapeMassProperties {
 
 void DynamicRigidBody::ensureMassProperties() {
     m_mp = ComputeRigidBodyMassProperties(m_shapes);
+}
+
+void DynamicRigidBody::ResetSleepAnchors() {
+    const Vector3 com = GetCenterOfMassPosition();
+    const Quaternion& rotation = m_transform.m_rotation;
+
+    for (int i = 0; i < 3; ++i) {
+        m_sleep_anchor_points[i] =
+            com + rotation * m_sleep_local_points[i];
+    }
+
+    m_sleep_timer = 0;
+}
+
+void DynamicRigidBody::ResetSleepTest() {
+    AABB local_box;
+    bool has_shapes = false;
+
+    for (Shape* shape : m_shapes) {
+        const Transform& local = shape->GetLocalTransform();
+        AABB box = BuildBV(*shape->GetGeometry(), local.m_rotation);
+        box.m_min += local.m_position;
+        box.m_max += local.m_position;
+
+        local_box = has_shapes ? local_box.Merge(box) : box;
+        has_shapes = true;
+    }
+
+    Vector3 half_extent = Vector3::Zero();
+    Vector3 local_center = Vector3::Zero();
+    if (has_shapes) {
+        local_center = (local_box.m_min + local_box.m_max) * real(0.5);
+        half_extent = (local_box.m_max - local_box.m_min) * real(0.5);
+    }
+
+    const Vector3 relative_center = local_center - m_mp.m_center_of_mass;
+
+    int axis0 = 0;
+    for (int i = 1; i < 3; ++i) {
+        if (half_extent[i] > half_extent[axis0]) {
+            axis0 = i;
+        }
+    }
+
+    int axis1 = axis0 == 0 ? 1 : 0;
+    for (int i = 0; i < 3; ++i) {
+        if (i != axis0 && half_extent[i] > half_extent[axis1]) {
+            axis1 = i;
+        }
+    }
+
+    m_sleep_local_points[0] = Vector3::Zero();
+    m_sleep_local_points[1] =
+        relative_center + Vector3::Unit(axis0) * half_extent[axis0];
+    m_sleep_local_points[2] =
+        relative_center + Vector3::Unit(axis1) * half_extent[axis1];
+
+    ResetSleepAnchors();
+}
+
+bool DynamicRigidBody::UpdateSleepTest(real dt, real max_movement,
+                                       real time_to_sleep) {
+    const real max_movement_sq = max_movement * max_movement;
+    const Vector3 com = GetCenterOfMassPosition();
+    const Quaternion& rotation = m_transform.m_rotation;
+
+    for (int i = 0; i < 3; ++i) {
+        const Vector3 point = com + rotation * m_sleep_local_points[i];
+        if ((point - m_sleep_anchor_points[i]).squaredNorm() >
+            max_movement_sq) {
+            ResetSleepAnchors();
+            return false;
+        }
+    }
+
+    m_sleep_timer += dt;
+    return m_sleep_timer >= time_to_sleep;
 }
 
 RigidBodyMassProperties ComputeRigidBodyMassProperties(

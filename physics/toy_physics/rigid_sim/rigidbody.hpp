@@ -5,6 +5,7 @@
 #include "toy_physics/common/transform.hpp"
 #include "toy_physics/geometry/bounding_box.hpp"
 #include "toy_physics/geometry/geometry.hpp"
+#include "toy_physics/common/common.hpp"
 
 #include <span>
 #include <vector>
@@ -17,10 +18,12 @@ class DynamicRigidBody;
 class StaticRigidBody;
 class Foundation;
 class World;
+class SleepIslandManager;
 
 class RigidActor : public NonCopyable {
 public:
     friend class World;
+    friend class SleepIslandManager;
 
     enum class Type {
         Dynamic,
@@ -56,6 +59,13 @@ public:
 
     [[nodiscard]] World* GetWorld() const;
 
+    [[nodiscard]] bool IsSleeping() const;
+    [[nodiscard]] bool IsSleepAllowed() const;
+    void SetSleepAllowed(bool allowed);
+
+    /// Wake this body and every body in its sleeping island.
+    void WakeUp();
+
 protected:
     Transform m_transform;
     std::vector<Shape*> m_shapes;
@@ -65,6 +75,12 @@ protected:
     World* m_world{nullptr};
 
     Foundation& m_foundation;
+
+    bool m_sleeping{false};
+    bool m_sleep_allowed{true};
+    // stable id while sleeping; 0 means not in a sleeping island
+    uint32_t m_island_id{kInvalidSleepIslandID};
+    uint32_t m_sleep_index{0}; // scratch index used while building islands
 };
 
 struct RigidBodyMassProperties {
@@ -81,6 +97,8 @@ class DynamicRigidBody : public StorageElem<DynamicRigidBody>,
 public:
     friend class Shape;
     friend class RigidSolver;
+    friend class World;
+    friend class SleepIslandManager;
 
     explicit DynamicRigidBody(Foundation&);
 
@@ -126,7 +144,24 @@ private:
     Vector3 m_force{Vector3::Zero()};
     Vector3 m_torque{Vector3::Zero()};
 
+    // point for tracking sleeping
+    Vector3 m_sleep_local_points[3]{
+        Vector3::Zero(), Vector3::Zero(), Vector3::Zero()};
+    Vector3 m_sleep_anchor_points[3]{
+        Vector3::Zero(), Vector3::Zero(), Vector3::Zero()};
+    real m_sleep_timer{0};
+
     void ensureMassProperties();
+
+    /// Recompute the local test points and reset their world anchors.
+    void ResetSleepTest();
+
+    /// Reset only the anchors and the timer; local test points stay cached.
+    void ResetSleepAnchors();
+
+    /// Returns true when the body has been stable long enough to sleep.
+    [[nodiscard]] bool UpdateSleepTest(real dt, real max_movement,
+                                       real time_to_sleep);
 };
 
 RigidBodyMassProperties ComputeRigidBodyMassProperties(

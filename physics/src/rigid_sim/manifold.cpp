@@ -30,12 +30,20 @@ Vector3 getBoxSupportPoint(const Geometry& geom, const Transform& trans,
     const auto& box = static_cast<const BoxGeometry&>(geom);
     const Matrix33 rotation = trans.m_rotation.toRotationMatrix();
 
+    // Minkowski sum of the shrunk core box and a sphere of corner_radius.
+    // The outer half extent stays the same, so the shape does not grow.
+    const real radius =
+        std::min(box.m_corner_radius, box.m_half_extent.minCoeff());
+    const Vector3 core_half_extent =
+        (box.m_half_extent - Vector3::Constant(radius))
+            .cwiseMax(Vector3::Zero());
+
     Vector3 result = trans.m_position;
     for (int i = 0; i < 3; ++i) {
         const Vector3 axis = rotation * box.m_axis[i];
         const real projection = dir.dot(axis);
         result +=
-            (projection >= 0 ? box.m_half_extent[i] : -box.m_half_extent[i]) *
+            (projection >= 0 ? core_half_extent[i] : -core_half_extent[i]) *
             axis;
     }
     return result;
@@ -523,6 +531,60 @@ bool buildParallelEdgeContacts(const Feature& feature1, const Feature& feature2,
     return !out_contacts.empty();
 }
 
+bool buildManifoldByFaces(const Feature& feature1, const Feature& feature2,
+                          Vector3 normal, std::vector<Contact>& out_contacts) {
+    const bool reference_is_first = feature1.Size() >= 3;
+    const Feature* reference = reference_is_first ? &feature1 : &feature2;
+    const Feature* incident = reference_is_first ? &feature2 : &feature1;
+
+    if (reference->Size() < 3 || incident->Size() < 2) {
+        return false;
+    }
+
+    const Vector3 axis = reference_is_first ? normal : -normal;
+
+    std::vector<Vector3> clipped = incident->m_points;
+    Vector3 reference_normal = Vector3::Zero();
+    if (!clipPolygonToFace(clipped, reference->m_points, &reference_normal)) {
+        return false;
+    }
+
+    const real denominator = axis.dot(reference_normal);
+    if (std::abs(denominator) <= kEpsilon) {
+        return false;
+    }
+
+    const Vector3 plane_origin = reference->m_points[0];
+
+    for (const Vector3& incident_point : clipped) {
+        // Signed distance from the reference plane along the penetration axis.
+        const real distance =
+            (incident_point - plane_origin).dot(reference_normal) / denominator;
+
+        // Keep points that are penetrating, or within the manifold tolerance
+        // in front of the reference plane.
+        if (distance > kDepthTolerance) {
+            continue;
+        }
+
+        const Vector3 reference_point = incident_point - distance * axis;
+        const Vector3 point1 =
+            reference_is_first ? reference_point : incident_point;
+        const Vector3 point2 =
+            reference_is_first ? incident_point : reference_point;
+
+        const real depth = (point1 - point2).dot(normal);
+        if (depth < -kDepthTolerance) {
+            continue;
+        }
+
+        out_contacts.push_back({point1, point2, std::max(depth, real(0))});
+    }
+
+    // If clipping produced nothing, let the caller reject the manifold.
+    return !out_contacts.empty();
+}
+
 bool buildFeatureContacts(const Feature& feature1, const Feature& feature2,
                           Vector3 normal, Vector3 witness1, Vector3 witness2,
                           real penetration_depth,
@@ -554,47 +616,11 @@ bool buildFeatureContacts(const Feature& feature1, const Feature& feature2,
         return false;
     }
 
-    const Feature* reference = nullptr;
-    const Feature* incident = nullptr;
-    bool reference_is_first = false;
-
-    if (feature1.Size() >= 3) {
-        reference = &feature1;
-        incident = &feature2;
-        reference_is_first = true;
-    } else if (feature2.Size() >= 3) {
-        reference = &feature2;
-        incident = &feature1;
-        reference_is_first = false;
-    } else {
-        return false;
+    if (feature1.Size() >= 3 || feature2.Size() >= 3) {
+        return buildManifoldByFaces(feature1, feature2, normal, out_contacts);
     }
 
-    std::vector<Vector3> clipped = incident->m_points;
-    Vector3 reference_normal = Vector3::Zero();
-    if (!clipPolygonToFace(clipped, reference->m_points, &reference_normal)) {
-        return false;
-    }
-
-    const real denominator = normal.dot(reference_normal);
-    if (std::abs(denominator) <= kEpsilon) {
-        return false;
-    }
-
-    for (const Vector3& point : clipped) {
-        real distance = (point - reference->m_points[0]).dot(reference_normal) /
-                        denominator;
-        Vector3 reference_point = point - distance * normal;
-        Vector3 point1 = reference_is_first ? reference_point : point;
-        Vector3 point2 = reference_is_first ? point : reference_point;
-        real depth = (point1 - point2).dot(normal);
-        if (depth < -kDepthTolerance) {
-            continue;
-        }
-        out_contacts.push_back({point1, point2, std::max(depth, real(0))});
-    }
-
-    return !out_contacts.empty();
+    return false;
 }
 
 void removeDuplicateContacts(std::vector<Contact>& contacts) {

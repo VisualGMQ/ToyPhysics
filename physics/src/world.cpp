@@ -15,8 +15,6 @@
 
 namespace toy_physics {
 
-namespace {
-
 AABB makeGeometryAABB(const Geometry& geom, const Transform& trans) {
     AABB box = BuildBV(geom, trans.m_rotation);
     box.m_min += trans.m_position;
@@ -170,8 +168,6 @@ bool sweepGeometry(const Geometry& moving, const Transform& moving_trans,
     return true;
 }
 
-}  // namespace
-
 World::World(const Settings& settings, Foundation& foundation)
     : m_gravity{settings.m_gravity}, m_foundation{foundation} {
     m_sq_dyn_bp = std::make_unique<AABBBroadPhase<BVHBuildPolicy::Incremental>>(
@@ -183,6 +179,8 @@ World::World(const Settings& settings, Foundation& foundation)
         BroadPhase::IndexSlot::Simulation);
 
     m_rigid_solver = std::make_unique<RigidSolver>(settings.m_solver_settings);
+    m_sleep_island =
+        std::make_unique<SleepIslandManager>(settings.m_sleep_settings);
 }
 
 World::~World() {
@@ -196,6 +194,7 @@ World::~World() {
     m_joints.clear();
 
     m_rigid_solver.reset();
+    m_sleep_island.reset();
     m_sim_bp.reset();
     m_sq_static_bp.reset();
     m_sq_dyn_bp.reset();
@@ -205,6 +204,12 @@ void World::AddRigidActor(RigidActor& actor) {
     auto id = m_actors.Add(&actor);
     actor.m_tight_id = id;
     actor.m_world = this;
+
+    actor.m_sleeping = false;
+    actor.m_island_id = 0;
+    if (DynamicRigidBody* dynamic = actor.AsDynamic()) {
+        dynamic->ResetSleepTest();
+    }
 
     const std::span<Shape*> shapes = actor.GetShapes();
     if (!shapes.empty()) {
@@ -244,11 +249,23 @@ void World::AddJoint(D6Joint& joint) {
         return;
     }
 
+    joint.GetBody1().WakeUp();
+    joint.GetBody2().WakeUp();
+    if (DynamicRigidBody* dynamic = joint.GetBody1().AsDynamic()) {
+        dynamic->ResetSleepTest();
+    }
+    if (DynamicRigidBody* dynamic = joint.GetBody2().AsDynamic()) {
+        dynamic->ResetSleepTest();
+    }
+
     m_joints.push_back(&joint);
     joint.m_world = this;
 }
 
 void World::RemoveJoint(D6Joint& joint) {
+    joint.GetBody1().WakeUp();
+    joint.GetBody2().WakeUp();
+
     std::erase(m_joints, &joint);
 
     if (joint.m_world == this) {
@@ -375,7 +392,8 @@ size_t World::Overlap(const Geometry& geom, const Transform& transform,
 }
 
 size_t World::Raycast(Vector3 origin, Vector3 dir, real len,
-                      std::span<RaycastHit> out_hits, QueryFlags flags) {
+                      std::span<RaycastHit> out_hits, QueryFlags flags,
+                      std::span<Shape*> out_shapes) {
     if (out_hits.empty() || len <= kREAL_EPSILON) {
         return 0;
     }
@@ -394,28 +412,40 @@ size_t World::Raycast(Vector3 origin, Vector3 dir, real len,
 
     const QueryFlags internal_flags = flags | QueryFlag::Distance;
 
-    std::vector<RaycastHit> hits;
+    struct SceneHit {
+        RaycastHit m_hit;
+        Shape* m_shape{};
+    };
+
+    std::vector<SceneHit> hits;
     const auto filter = [&](Shape* shape) {
         std::array<RaycastHit, 8> local{};
         const uint16_t hit_count =
             raycastGeometry(*shape->GetGeometry(), shape->GetTransform(),
                             origin, unit, len, local, internal_flags);
         for (uint16_t i = 0; i < hit_count; ++i) {
-            hits.push_back(local[i]);
+            hits.push_back(SceneHit{local[i], shape});
         }
     };
 
     m_sq_dyn_bp->DoFilter(query_aabb, filter);
     m_sq_static_bp->DoFilter(query_aabb, filter);
 
-    std::ranges::sort(hits, {}, &RaycastHit::m_dist);
+    std::ranges::sort(hits, {}, [](const SceneHit& hit) {
+        return hit.m_hit.m_dist;
+    });
 
     const size_t count = std::min(out_hits.size(), hits.size());
     for (size_t i = 0; i < count; ++i) {
-        out_hits[i] = hits[i];
+        out_hits[i] = hits[i].m_hit;
         if (!flags.Has(QueryFlag::Distance)) {
             out_hits[i].m_dist = 0;
         }
+    }
+
+    const size_t shape_count = std::min(out_shapes.size(), count);
+    for (size_t i = 0; i < shape_count; ++i) {
+        out_shapes[i] = hits[i].m_shape;
     }
 
     return count;
@@ -468,11 +498,22 @@ void World::Simulate(real dt) {
 
     auto& actors = m_actors.GetPayloads<RigidActor*>();
 
+    bool has_sleeping_dynamic = false;
+    bool has_awake_dynamic = false;
+
     m_shapes_to_update.clear();
     for (RigidActor* actor : actors) {
         for (Shape* shape : actor->GetShapes()) {
             if (shape->consumeSimulationDirty()) {
                 m_shapes_to_update.push_back(shape);
+            }
+        }
+
+        if (actor->AsDynamic() != nullptr) {
+            if (actor->IsSleeping()) {
+                has_sleeping_dynamic = true;
+            } else {
+                has_awake_dynamic = true;
             }
         }
     }
@@ -483,14 +524,30 @@ void World::Simulate(real dt) {
     m_bp_update_count = m_shapes_to_update.size();
     m_sim_bp->ApplyModify();
 
+    if (!has_awake_dynamic) {
+        m_sq_dirty = true;
+        return;
+    }
+
+    if (has_sleeping_dynamic) {
+        m_sleep_island->WakeBodiesInProximity(actors, *m_sim_bp);
+    }
+
     for (auto actor : actors) {
         if (auto dyn = actor->AsDynamic()) {
+            if (actor->IsSleeping()) {
+                continue;
+            }
+
             Vector3 vel = dyn->GetVelocity();
             dyn->SetVelocity(vel + m_gravity * dt);
         }
     }
 
     m_rigid_solver->Solve(actors, dt, *m_sim_bp, m_joints);
+
+    m_sleep_island->Update(actors, dt, m_rigid_solver->GetContacts(),
+                           m_joints);
 
     m_sq_dirty = true;
 }
@@ -501,6 +558,29 @@ void World::ChangeSolverSettings(const RigidSolver::Settings& settings) {
 
 const RigidSolver::Settings& World::GetSolverSettings() const {
     return m_rigid_solver->GetSettings();
+}
+
+std::span<const SolverContact> World::GetSolverContacts() const {
+    return m_rigid_solver->GetContacts();
+}
+
+void World::ChangeSleepSettings(const SleepSettings& settings) {
+    const bool was_enabled = m_sleep_island->GetSettings().m_enable;
+    m_sleep_island->ChangeSettings(settings);
+
+    if (was_enabled && !settings.m_enable) {
+        auto& actors = m_actors.GetPayloads<RigidActor*>();
+        m_sleep_island->WakeAll(actors);
+    }
+}
+
+const SleepSettings& World::GetSleepSettings() const {
+    return m_sleep_island->GetSettings();
+}
+
+void World::wakeUpIsland(RigidActor& actor) {
+    auto& actors = m_actors.GetPayloads<RigidActor*>();
+    m_sleep_island->WakeIsland(actor, actors);
 }
 
 }  // namespace toy_physics

@@ -12,4 +12,6 @@ using StaticRigidBodyID = StorageID;
 
 enum class TightPoolID: uint32_t {};
 
+constexpr uint32_t kInvalidSleepIslandID = 0;
+
 }

@@ -104,16 +104,22 @@ D6Joint::~D6Joint() {
 }
 
 void D6Joint::SetMotion(Axis axis, Motion motion) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     m_channels[static_cast<size_t>(axis)].m_motion = motion;
 }
 
 void D6Joint::SetAllMotion(Motion motion) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     for (Channel& channel : m_channels) {
         channel.m_motion = motion;
     }
 }
 
 void D6Joint::SetLimit(Axis axis, real lower, real upper) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     Channel& channel = m_channels[static_cast<size_t>(axis)];
     channel.m_lower = std::min(lower, upper);
     channel.m_upper = std::max(lower, upper);
@@ -121,12 +127,16 @@ void D6Joint::SetLimit(Axis axis, real lower, real upper) {
 }
 
 void D6Joint::SetFriction(Axis axis, real max_force) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     Channel& channel = m_channels[static_cast<size_t>(axis)];
     channel.m_friction_max_force = std::max<real>(0, max_force);
     channel.m_friction_enabled = channel.m_friction_max_force > 0;
 }
 
 void D6Joint::SetFrictionEnabled(Axis axis, bool enabled) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     m_channels[static_cast<size_t>(axis)].m_friction_enabled = enabled;
 }
 
@@ -139,6 +149,8 @@ real D6Joint::GetFrictionMaxForce(Axis axis) const {
 }
 
 void D6Joint::SetMotor(Axis axis, real target_velocity, real max_force) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     Channel& channel = m_channels[static_cast<size_t>(axis)];
     channel.m_motor_target_velocity = target_velocity;
     channel.m_motor_max_force = std::max<real>(0, max_force);
@@ -146,6 +158,8 @@ void D6Joint::SetMotor(Axis axis, real target_velocity, real max_force) {
 }
 
 void D6Joint::SetMotorEnabled(Axis axis, bool enabled) {
+    m_body1->WakeUp();
+    m_body2->WakeUp();
     m_channels[static_cast<size_t>(axis)].m_motor_enabled = enabled;
 }
 

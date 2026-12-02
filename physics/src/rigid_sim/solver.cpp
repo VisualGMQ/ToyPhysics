@@ -6,6 +6,8 @@
 #include "toy_physics/rigid_sim/shape.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <functional>
 #include <utility>
 
@@ -21,6 +23,7 @@ void RigidSolver::Solve(std::span<RigidActor*> actors, real dt,
 
     // Step2: detect contact and generate manifolds
     m_contacts.clear();
+    m_manifolds.clear();
     detectContacts(actors, sim_broad_phase);
 
     // Step3: build joint constraint rows
@@ -55,7 +58,7 @@ void RigidSolver::Solve(std::span<RigidActor*> actors, real dt,
     // Step7: integrate transform
     integrateTransforms(actors, dt);
 
-    // Step8: position correction using split impulse
+    // Step8: position correction
     if (m_settings.m_use_split_impulse) {
         solvePositionConstraints(actors, dt, joints);
     }
@@ -68,6 +71,10 @@ const RigidSolver::Settings& RigidSolver::GetSettings() const {
 }
 
 void RigidSolver::ChangeSettings(const Settings& settings) {
+    if (settings.m_use_manifold_friction !=
+        m_settings.m_use_manifold_friction) {
+        m_cache.clear();
+    }
     m_settings = settings;
 }
 
@@ -79,6 +86,10 @@ void RigidSolver::integrateVelocities(std::span<RigidActor*> actors, real dt,
         }
 
         auto body = actor->AsDynamic();
+        if (actor->IsSleeping()) {
+            continue;
+        }
+
         Vector3 velocity = body->GetVelocity();
         Vector3 angular_velocity = body->GetAngularVelocity();
 
@@ -122,6 +133,10 @@ void RigidSolver::integrateVelocities(std::span<RigidActor*> actors, real dt,
 void RigidSolver::detectContacts(std::span<RigidActor*> actors,
                                  const BroadPhase& sim_broad_phase) {
     for (RigidActor* actor1 : actors) {
+        if (actor1->IsSleeping()) {
+            continue;
+        }
+
         const std::span<Shape*> shapes1 = actor1->GetShapes();
         if (shapes1.empty()) {
             continue;
@@ -129,7 +144,7 @@ void RigidSolver::detectContacts(std::span<RigidActor*> actors,
 
         sim_broad_phase.DoFilter(actor1->GetBoundingBox(), [&](Shape* shape2) {
             RigidActor* actor2 = shape2->GetOwner();
-            if (actor2 == nullptr || actor2 == actor1) {
+            if (actor2 == nullptr || actor2 == actor1 || actor2->IsSleeping()) {
                 return;
             }
 
@@ -157,13 +172,13 @@ void RigidSolver::detectContacts(std::span<RigidActor*> actors,
                     continue;
                 }
 
-                convertManifoldToSolverContacts(manifold);
+                convertManifoldToSolverManifold(manifold);
             }
         });
     }
 }
 
-void RigidSolver::convertManifoldToSolverContacts(const Manifold& manifold) {
+void RigidSolver::convertManifoldToSolverManifold(const Manifold& manifold) {
     real friction1 = manifold.m_shape1->GetFriction();
     real friction2 = manifold.m_shape2->GetFriction();
     real friction = 0;
@@ -193,6 +208,9 @@ void RigidSolver::convertManifoldToSolverContacts(const Manifold& manifold) {
     const Transform& body_trans1 = actor1->GetTransform();
     const Transform& body_trans2 = actor2->GetTransform();
 
+    const Vector3 normal = manifold.m_separate_normal.normalized();
+    const uint32_t contact_begin = static_cast<uint32_t>(m_contacts.size());
+
     for (int i = 0; i < manifold.m_contact_num; i++) {
         SolverContact contact;
         contact.m_body1 = actor1;
@@ -217,12 +235,11 @@ void RigidSolver::convertManifoldToSolverContacts(const Manifold& manifold) {
         contact.m_local2 = body_trans2.m_rotation.conjugate() *
                            (point2 - body_trans2.m_position);
 
-        contact.m_normal = manifold.m_separate_normal.normalized();
+        contact.m_normal = normal;
         contact.m_depth = std::max<real>(manifold.m_depth[i], 0);
 
-        contact.m_tangent1 = contact.m_normal.unitOrthogonal();
-        contact.m_tangent2 =
-            contact.m_normal.cross(contact.m_tangent1).normalized();
+        contact.m_tangent1 = normal.unitOrthogonal();
+        contact.m_tangent2 = normal.cross(contact.m_tangent1).normalized();
 
         contact.m_normal_mass = computeEffectiveMass(contact, contact.m_normal);
         contact.m_tangent_masses[0] =
@@ -232,32 +249,124 @@ void RigidSolver::convertManifoldToSolverContacts(const Manifold& manifold) {
 
         m_contacts.push_back(contact);
     }
+
+    uint32_t contact_end = m_contacts.size();
+    if (contact_end == contact_begin) {
+        return;
+    }
+
+    SolverManifold solver_manifold;
+    solver_manifold.m_body1 = actor1;
+    solver_manifold.m_body2 = actor2;
+    solver_manifold.m_dyn1 = dyn1;
+    solver_manifold.m_dyn2 = dyn2;
+    solver_manifold.m_shape1 = manifold.m_shape1;
+    solver_manifold.m_shape2 = manifold.m_shape2;
+    solver_manifold.m_normal = normal;
+    solver_manifold.m_friction = friction;
+    solver_manifold.m_contact_begin = contact_begin;
+    solver_manifold.m_contact_end = contact_end;
+
+    solver_manifold.m_tangent1 = normal.unitOrthogonal();
+    solver_manifold.m_tangent2 =
+        normal.cross(solver_manifold.m_tangent1).normalized();
+
+    Vector3 friction_point = Vector3::Zero();
+    for (uint32_t i = contact_begin; i < contact_end; ++i) {
+        const SolverContact& contact = m_contacts[i];
+        const Vector3 point1 =
+            body_trans1.m_position + body_trans1.m_rotation * contact.m_local1;
+        const Vector3 point2 =
+            body_trans2.m_position + body_trans2.m_rotation * contact.m_local2;
+        friction_point += (point1 + point2) * real(0.5);
+    }
+    friction_point /= static_cast<real>(contact_end - contact_begin);
+
+    solver_manifold.m_friction_r1 = friction_point - center_of_mass1;
+    solver_manifold.m_friction_r2 = friction_point - center_of_mass2;
+
+    solver_manifold.m_linear_masses[0] = computeEffectiveMass(
+        dyn1, dyn2, solver_manifold.m_friction_r1,
+        solver_manifold.m_friction_r2, solver_manifold.m_tangent1);
+    solver_manifold.m_linear_masses[1] = computeEffectiveMass(
+        dyn1, dyn2, solver_manifold.m_friction_r1,
+        solver_manifold.m_friction_r2, solver_manifold.m_tangent2);
+
+    solver_manifold.m_has_angular = (contact_end - contact_begin) > 1;
+    if (solver_manifold.m_has_angular) {
+        solver_manifold.m_angular_mass =
+            computeAngularEffectiveMass(dyn1, dyn2, normal);
+    }
+
+    for (uint32_t i = contact_begin; i < contact_end; ++i) {
+        const SolverContact& contact = m_contacts[i];
+        const Vector3 point1 =
+            body_trans1.m_position + body_trans1.m_rotation * contact.m_local1;
+        const Vector3 point2 =
+            body_trans2.m_position + body_trans2.m_rotation * contact.m_local2;
+        Vector3 delta = (point1 + point2) * real(0.5) - friction_point;
+        delta -= normal * delta.dot(normal);
+        solver_manifold.m_contact_distances[i - contact_begin] = delta.norm();
+    }
+
+    m_manifolds.push_back(solver_manifold);
 }
 
 real RigidSolver::computeEffectiveMass(const SolverContact& contact,
                                        Vector3 dir) const {
+    return computeEffectiveMass(contact.m_dyn1, contact.m_dyn2, contact.m_r1,
+                                contact.m_r2, dir);
+}
+
+real RigidSolver::computeEffectiveMass(DynamicRigidBody* dyn1,
+                                       DynamicRigidBody* dyn2,
+                                       const Vector3& r1, const Vector3& r2,
+                                       const Vector3& dir) const {
     real k = 0;
 
-    if (contact.m_dyn1) {
-        Vector3 rn = contact.m_r1.cross(dir);
-        k += contact.m_dyn1->GetMassProperties().m_inv_mass +
-             rn.dot(contact.m_dyn1->MultiplyInvInertiaWorld(rn));
+    if (dyn1) {
+        Vector3 rn = r1.cross(dir);
+        k += dyn1->GetMassProperties().m_inv_mass +
+             rn.dot(dyn1->MultiplyInvInertiaWorld(rn));
     }
 
-    if (contact.m_dyn2) {
-        Vector3 rn = contact.m_r2.cross(dir);
-        k += contact.m_dyn2->GetMassProperties().m_inv_mass +
-             rn.dot(contact.m_dyn2->MultiplyInvInertiaWorld(rn));
+    if (dyn2) {
+        Vector3 rn = r2.cross(dir);
+        k += dyn2->GetMassProperties().m_inv_mass +
+             rn.dot(dyn2->MultiplyInvInertiaWorld(rn));
     }
 
     return k > 0 ? 1 / k : 0;
 }
 
+real RigidSolver::computeAngularEffectiveMass(DynamicRigidBody* dyn1,
+                                              DynamicRigidBody* dyn2,
+                                              const Vector3& normal) const {
+    real k = 0;
+    if (dyn1) {
+        k += normal.dot(dyn1->MultiplyInvInertiaWorld(normal));
+    }
+    if (dyn2) {
+        k += normal.dot(dyn2->MultiplyInvInertiaWorld(normal));
+    }
+    return k > 0 ? 1 / k : 0;
+}
+
 void RigidSolver::solveVelocityConstraints() {
     for (uint32_t i = 0; i < m_settings.m_iter_num; i++) {
-        for (auto& contact : m_contacts) {
-            solveNormal(contact);
-            solveFriction(contact);
+        if (m_settings.m_use_manifold_friction) {
+            for (SolverManifold& manifold : m_manifolds) {
+                solveManifoldFriction(manifold);
+                for (uint32_t j = manifold.m_contact_begin;
+                     j < manifold.m_contact_end; ++j) {
+                    solveNormal(m_contacts[j]);
+                }
+            }
+        } else {
+            for (auto& contact : m_contacts) {
+                solveNormal(contact);
+                solveFriction(contact);
+            }
         }
 
         for (JointRow& row : m_joint_rows) {
@@ -273,6 +382,15 @@ void RigidSolver::prepareJointRows(std::span<D6Joint*> joints, real dt,
 
     for (D6Joint* joint : joints) {
         if (joint == nullptr) {
+            continue;
+        }
+
+        const bool has_awake_dynamic =
+            (joint->GetBody1().AsDynamic() != nullptr &&
+             !joint->GetBody1().IsSleeping()) ||
+            (joint->GetBody2().AsDynamic() != nullptr &&
+             !joint->GetBody2().IsSleeping());
+        if (!has_awake_dynamic) {
             continue;
         }
 
@@ -368,15 +486,13 @@ void RigidSolver::applyJointImpulse(const JointRow& row, real impulse,
             row.m_dyn2->m_pseudo_linear +=
                 p * row.m_dyn2->GetMassProperties().m_inv_mass;
             row.m_dyn2->m_pseudo_angular +=
-                row.m_dyn2->MultiplyInvInertiaWorld(
-                    row.m_r2.cross(p));
+                row.m_dyn2->MultiplyInvInertiaWorld(row.m_r2.cross(p));
         }
         if (row.m_dyn1 != nullptr) {
             row.m_dyn1->m_pseudo_linear -=
                 p * row.m_dyn1->GetMassProperties().m_inv_mass;
             row.m_dyn1->m_pseudo_angular -=
-                row.m_dyn1->MultiplyInvInertiaWorld(
-                    row.m_r1.cross(p));
+                row.m_dyn1->MultiplyInvInertiaWorld(row.m_r1.cross(p));
         }
         return;
     }
@@ -474,7 +590,7 @@ void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
     // 1. clear all pseudo impulse
     for (RigidActor* actor : actors) {
         DynamicRigidBody* body = actor->AsDynamic();
-        if (body == nullptr) {
+        if (body == nullptr || body->IsSleeping()) {
             continue;
         }
         body->m_pseudo_linear.setZero();
@@ -491,10 +607,12 @@ void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
         const Vector3 p1 = t1.m_position + t1.m_rotation * contact.m_local1;
         const Vector3 p2 = t2.m_position + t2.m_rotation * contact.m_local2;
 
-        contact.m_r1 = contact.m_dyn1 ? p1 - contact.m_dyn1->GetCenterOfMassPosition()
-                          : p1 - t1.m_position;
-        contact.m_r2 = contact.m_dyn2 ? p2 - contact.m_dyn2->GetCenterOfMassPosition()
-                          : p2 - t2.m_position;
+        contact.m_r1 = contact.m_dyn1
+                           ? p1 - contact.m_dyn1->GetCenterOfMassPosition()
+                           : p1 - t1.m_position;
+        contact.m_r2 = contact.m_dyn2
+                           ? p2 - contact.m_dyn2->GetCenterOfMassPosition()
+                           : p2 - t2.m_position;
 
         contact.m_separation = (p2 - p1).dot(contact.m_normal);
     }
@@ -539,7 +657,7 @@ void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
     // 5. apply pseudo impulse to body
     for (RigidActor* actor : actors) {
         DynamicRigidBody* body = actor->AsDynamic();
-        if (body == nullptr) {
+        if (body == nullptr || body->IsSleeping()) {
             continue;
         }
 
@@ -572,6 +690,9 @@ void RigidSolver::integrateTransforms(std::span<RigidActor*> actors, real dt) {
         }
 
         auto body = actor->AsDynamic();
+        if (actor->IsSleeping()) {
+            continue;
+        }
 
         Transform trans = body->GetTransform();
 
@@ -659,6 +780,108 @@ void RigidSolver::solveFriction(SolverContact& contact) {
     }
 }
 
+Vector3 RigidSolver::manifoldRelativeVelocity(
+    const SolverManifold& manifold) const {
+    const Vector3 v2 = manifold.m_dyn2
+                           ? velocityAt(manifold.m_dyn2, manifold.m_friction_r2)
+                           : Vector3::Zero();
+    const Vector3 v1 = manifold.m_dyn1
+                           ? velocityAt(manifold.m_dyn1, manifold.m_friction_r1)
+                           : Vector3::Zero();
+    return v2 - v1;
+}
+
+void RigidSolver::applyManifoldImpulse(SolverManifold& manifold,
+                                       const Vector3& linear_impulse,
+                                       real angular_impulse) {
+    if (manifold.m_dyn2 != nullptr) {
+        manifold.m_dyn2->ApplyImpulse(linear_impulse, manifold.m_friction_r2);
+        if (angular_impulse != 0) {
+            manifold.m_dyn2->SetAngularVelocity(
+                manifold.m_dyn2->GetAngularVelocity() +
+                manifold.m_dyn2->MultiplyInvInertiaWorld(manifold.m_normal *
+                                                         angular_impulse));
+        }
+    }
+
+    if (manifold.m_dyn1 != nullptr) {
+        manifold.m_dyn1->ApplyImpulse(-linear_impulse, manifold.m_friction_r1);
+        if (angular_impulse != 0) {
+            manifold.m_dyn1->SetAngularVelocity(
+                manifold.m_dyn1->GetAngularVelocity() -
+                manifold.m_dyn1->MultiplyInvInertiaWorld(manifold.m_normal *
+                                                         angular_impulse));
+        }
+    }
+}
+
+void RigidSolver::solveManifoldFriction(SolverManifold& manifold) {
+    if (manifold.m_friction <= 0) {
+        return;
+    }
+
+    real normal_impulse_sum = 0;
+    real angular_impulse_sum = 0;
+    for (uint32_t i = manifold.m_contact_begin; i < manifold.m_contact_end;
+         ++i) {
+        const real normal_impulse = m_contacts[i].m_normal_impulse;
+        normal_impulse_sum += normal_impulse;
+        angular_impulse_sum +=
+            manifold.m_contact_distances[i - manifold.m_contact_begin] *
+            normal_impulse;
+    }
+
+    const real max_linear = manifold.m_friction * normal_impulse_sum;
+    const real max_angular = manifold.m_friction * angular_impulse_sum;
+
+    const Vector3 relative_velocity = manifoldRelativeVelocity(manifold);
+
+    real total0 = manifold.m_linear_lambdas[0] -
+                  relative_velocity.dot(manifold.m_tangent1) *
+                      manifold.m_linear_masses[0];
+    real total1 = manifold.m_linear_lambdas[1] -
+                  relative_velocity.dot(manifold.m_tangent2) *
+                      manifold.m_linear_masses[1];
+
+    const real length_sq = total0 * total0 + total1 * total1;
+    if (length_sq > max_linear * max_linear) {
+        const real scale = max_linear / std::sqrt(length_sq);
+        total0 *= scale;
+        total1 *= scale;
+    }
+
+    const real delta0 = total0 - manifold.m_linear_lambdas[0];
+    const real delta1 = total1 - manifold.m_linear_lambdas[1];
+    manifold.m_linear_lambdas[0] = total0;
+    manifold.m_linear_lambdas[1] = total1;
+
+    real angular_delta = 0;
+    if (manifold.m_has_angular && manifold.m_angular_mass > 0) {
+        const Vector3 w2 = manifold.m_dyn2
+                               ? manifold.m_dyn2->GetAngularVelocity()
+                               : Vector3::Zero();
+        const Vector3 w1 = manifold.m_dyn1
+                               ? manifold.m_dyn1->GetAngularVelocity()
+                               : Vector3::Zero();
+
+        // project to friction plan
+        const real total = std::clamp(
+            manifold.m_angular_lambda -
+                (w2 - w1).dot(manifold.m_normal) * manifold.m_angular_mass,
+            -max_angular, max_angular);
+        angular_delta = total - manifold.m_angular_lambda;
+        manifold.m_angular_lambda = total;
+    }
+
+    if (delta0 == 0 && delta1 == 0 && angular_delta == 0) {
+        return;
+    }
+
+    applyManifoldImpulse(
+        manifold, manifold.m_tangent1 * delta0 + manifold.m_tangent2 * delta1,
+        angular_delta);
+}
+
 void RigidSolver::applyContactImpulse(SolverContact& contact,
                                       const Vector3& impulse) {
     if (contact.m_dyn2 != nullptr) {
@@ -738,24 +961,106 @@ void RigidSolver::warmStartContacts(real impulse_ratio) {
         const CachedPoint& point = cached.m_points[static_cast<size_t>(match)];
 
         contact.m_normal_impulse = point.m_normal_impulse * impulse_ratio;
-        contact.m_tangent_impulses = point.m_tangent_impulses;
-        for (real& tangent_impulse : contact.m_tangent_impulses) {
-            tangent_impulse *= impulse_ratio;
-        }
 
-        const real max_friction = contact.m_friction * contact.m_normal_impulse;
+        if (!m_settings.m_use_manifold_friction) {
+            contact.m_tangent_impulses = point.m_tangent_impulses;
+            for (real& tangent_impulse : contact.m_tangent_impulses) {
+                tangent_impulse *= impulse_ratio;
+            }
 
-        for (real& tangent_impulse : contact.m_tangent_impulses) {
-            tangent_impulse =
-                std::clamp(tangent_impulse, -max_friction, max_friction);
+            const real max_friction =
+                contact.m_friction * contact.m_normal_impulse;
+
+            for (real& tangent_impulse : contact.m_tangent_impulses) {
+                tangent_impulse =
+                    std::clamp(tangent_impulse, -max_friction, max_friction);
+            }
         }
 
         applyContactImpulse(contact,
                             contact.m_normal * contact.m_normal_impulse);
-        applyContactImpulse(contact,
-                            contact.m_tangent1 * contact.m_tangent_impulses[0]);
-        applyContactImpulse(contact,
-                            contact.m_tangent2 * contact.m_tangent_impulses[1]);
+
+        if (!m_settings.m_use_manifold_friction) {
+            applyContactImpulse(
+                contact, contact.m_tangent1 * contact.m_tangent_impulses[0]);
+            applyContactImpulse(
+                contact, contact.m_tangent2 * contact.m_tangent_impulses[1]);
+        }
+    }
+
+    if (m_settings.m_use_manifold_friction) {
+        warmStartManifoldFriction(impulse_ratio);
+    }
+}
+
+void RigidSolver::warmStartManifoldFriction(real impulse_ratio) {
+    for (SolverManifold& manifold : m_manifolds) {
+        if (manifold.m_friction <= 0) {
+            continue;
+        }
+
+        const ShapePair key{manifold.m_shape1, manifold.m_shape2};
+        const auto it = m_cache.find(key);
+        if (it == m_cache.end()) {
+            continue;
+        }
+
+        const CachedManifold& cached = it->second;
+
+        const int current_count =
+            static_cast<int>(manifold.m_contact_end - manifold.m_contact_begin);
+        if (static_cast<int>(cached.m_points.size()) != current_count) {
+            continue;
+        }
+
+        const bool flipped = cached.m_shape1 != manifold.m_shape1;
+
+        real linear0 = cached.m_friction_lambdas[0] * impulse_ratio;
+        real linear1 = cached.m_friction_lambdas[1] * impulse_ratio;
+        real angular = manifold.m_has_angular
+                           ? cached.m_angular_friction_lambda * impulse_ratio
+                           : 0;
+
+        if (flipped) {
+            linear0 = -linear0;
+            linear1 = -linear1;
+            angular = -angular;
+        }
+
+        real normal_sum = 0;
+        real angular_sum = 0;
+        for (uint32_t i = manifold.m_contact_begin; i < manifold.m_contact_end;
+             ++i) {
+            const real normal_impulse = m_contacts[i].m_normal_impulse;
+            normal_sum += normal_impulse;
+            angular_sum +=
+                manifold.m_contact_distances[i - manifold.m_contact_begin] *
+                normal_impulse;
+        }
+
+        const real max_linear = manifold.m_friction * normal_sum;
+        const real max_angular = manifold.m_friction * angular_sum;
+
+        const real length_sq = linear0 * linear0 + linear1 * linear1;
+        if (length_sq > max_linear * max_linear) {
+            const real scale = max_linear / std::sqrt(length_sq);
+            linear0 *= scale;
+            linear1 *= scale;
+        }
+        angular = std::clamp(angular, -max_angular, max_angular);
+
+        manifold.m_linear_lambdas[0] = linear0;
+        manifold.m_linear_lambdas[1] = linear1;
+        manifold.m_angular_lambda = angular;
+
+        if (linear0 == 0 && linear1 == 0 && angular == 0) {
+            continue;
+        }
+
+        applyManifoldImpulse(
+            manifold,
+            manifold.m_tangent1 * linear0 + manifold.m_tangent2 * linear1,
+            angular);
     }
 }
 
@@ -793,8 +1098,33 @@ void RigidSolver::storeImpulses() {
             local2,
             normal,
             contact.m_normal_impulse,
-            contact.m_tangent_impulses,
+            flipped ? std::array<real, 2>{-contact.m_tangent_impulses[0],
+                                          -contact.m_tangent_impulses[1]}
+                    : contact.m_tangent_impulses,
         });
+    }
+
+    if (m_settings.m_use_manifold_friction) {
+        for (const SolverManifold& manifold : m_manifolds) {
+            const ShapePair key{manifold.m_shape1, manifold.m_shape2};
+            const auto it = new_manifolds.find(key);
+            if (it == new_manifolds.end()) {
+                continue;
+            }
+
+            CachedManifold& cached = it->second;
+            const bool flipped = cached.m_shape1 != manifold.m_shape1;
+
+            cached.m_friction_lambdas[0] = flipped
+                                               ? -manifold.m_linear_lambdas[0]
+                                               : manifold.m_linear_lambdas[0];
+            cached.m_friction_lambdas[1] = flipped
+                                               ? -manifold.m_linear_lambdas[1]
+                                               : manifold.m_linear_lambdas[1];
+            cached.m_angular_friction_lambda = flipped
+                                                   ? -manifold.m_angular_lambda
+                                                   : manifold.m_angular_lambda;
+        }
     }
 
     m_cache = std::move(new_manifolds);

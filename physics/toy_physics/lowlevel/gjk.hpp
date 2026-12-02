@@ -29,6 +29,9 @@ static constexpr null_mtd_t null_mtd{};
 struct SupportFunction {
     virtual ~SupportFunction() = default;
     [[nodiscard]] virtual Vector3 operator()(Vector3 dir) const = 0;
+
+    // for rounded convex
+    [[nodiscard]] virtual real GetConvexRadius() const { return 0; }
 };
 
 class GJK {
@@ -155,11 +158,15 @@ private:
 
 /**
  * Calc closest points using GJK
+ * @param out_overlap optional, set to true when the cores are within
+ *                    `tolerance` of each other, i.e. the returned direction is
+ *                    not usable as a contact normal
  * @return squared distance
  */
 real CalcClosestPoints(const SupportFunction& support1,
                        const SupportFunction& support2, Vector3& out_p1,
-                       Vector3& out_p2, real max_dist2, real tolerance = 1e-3);
+                       Vector3& out_p2, real max_dist2, real tolerance = 1e-3,
+                       bool* out_overlap = nullptr);
 [[nodiscard]] bool IsIntersect(const SupportFunction& support1,
                                const SupportFunction& support2,
                                Vector3 init_dir, real tolerance = 1e-3);

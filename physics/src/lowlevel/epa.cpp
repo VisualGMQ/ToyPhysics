@@ -1,6 +1,6 @@
-﻿#include "toy_physics/lowlevel/epa.hpp"
-#include "toy_physics/lowlevel/topo_triangle.hpp"
+#include "toy_physics/lowlevel/epa.hpp"
 #include "toy_physics/lowlevel/gjk.hpp"
+#include "toy_physics/lowlevel/topo_triangle.hpp"
 
 namespace toy_physics {
 
@@ -66,8 +66,7 @@ int IsOriginInTetrahedron(const Vector3& p1, const Vector3& p2,
     return 0;
 }
 
-bool CalcPenetrationDepth(GJK& gjk,
-                          const SupportFunction& support1,
+bool CalcPenetrationDepth(GJK& gjk, const SupportFunction& support1,
                           const SupportFunction& support2,
                           Vector3& out_penetration, Vector3& out_p1,
                           Vector3& out_p2, real tolerance) {
@@ -281,10 +280,28 @@ bool CalcPenetrationDepth(GJK& gjk,
     return true;
 }
 
-bool CalcPenetrationDepth(const SupportFunction& support1,
-                          const SupportFunction& support2,
-                          Vector3& out_penetration, Vector3& out_p1,
-                          Vector3& out_p2, real tolerance) {
+class ConvexAddRadiusSupportFunction final : public SupportFunction {
+public:
+    ConvexAddRadiusSupportFunction(const SupportFunction& support, real radius)
+        : m_support{support}, m_radius{radius} {}
+
+    [[nodiscard]] Vector3 operator()(Vector3 dir) const override {
+        Vector3 point = m_support(dir);
+        if (m_radius > 0) {
+            point += normalizeSupportDir(dir) * m_radius;
+        }
+        return point;
+    }
+
+private:
+    const SupportFunction& m_support;
+    real m_radius;
+};
+
+bool CalcPenetrationDepthWithGJK(const SupportFunction& support1,
+                                 const SupportFunction& support2,
+                                 Vector3& out_penetration, Vector3& out_p1,
+                                 Vector3& out_p2, real tolerance) {
     GJK gjk;
     Vector3 v = Vector3::UnitX();
     Vector3 p1, p2;
@@ -322,6 +339,50 @@ bool CalcPenetrationDepth(const SupportFunction& support1,
 
     return CalcPenetrationDepth(gjk, support1, support2, out_penetration,
                                 out_p1, out_p2);
+}
+
+bool CalcPenetrationDepth(const SupportFunction& support1,
+                          const SupportFunction& support2,
+                          Vector3& out_penetration, Vector3& out_p1,
+                          Vector3& out_p2, real tolerance) {
+    const real radius1 = support1.GetConvexRadius();
+    const real radius2 = support2.GetConvexRadius();
+    const real combined_radius = radius1 + radius2;
+
+    if (combined_radius <= 0) {
+        return CalcPenetrationDepthWithGJK(support1, support2, out_penetration,
+                                           out_p1, out_p2, tolerance);
+    }
+
+    const real max_dist2 = combined_radius * combined_radius;
+
+    // closest points of the cores
+    Vector3 closest1;
+    Vector3 closest2;
+    bool core_overlap = false;
+    const real dist2 = CalcClosestPoints(support1, support2, closest1, closest2,
+                                         max_dist2, tolerance, &core_overlap);
+
+    if (dist2 > max_dist2) {
+        return false;
+    }
+
+    // core overlap, so we use EPA
+    if (core_overlap) {
+        const ConvexAddRadiusSupportFunction full1(support1, radius1);
+        const ConvexAddRadiusSupportFunction full2(support2, radius2);
+        return CalcPenetrationDepthWithGJK(full1, full2, out_penetration,
+                                           out_p1, out_p2, tolerance);
+    }
+
+    // cores are separate, calc contact points directly
+    const real dist = std::sqrt(dist2);
+    const Vector3 dir = (closest2 - closest1) / dist;
+
+    out_p1 = closest1 + dir * radius1;
+    out_p2 = closest2 - dir * radius2;
+    out_penetration = dir * (combined_radius - dist);
+    return true;
 }
 
 }  // namespace toy_physics

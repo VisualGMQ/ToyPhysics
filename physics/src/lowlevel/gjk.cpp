@@ -84,7 +84,8 @@ bool CalcCommonPoint(const SupportFunction& support1,
 
 real CalcClosestPoints(const SupportFunction& support1,
                        const SupportFunction& support2, Vector3& out_p1,
-                       Vector3& out_p2, real max_dist2, real tolerance) {
+                       Vector3& out_p2, real max_dist2, real tolerance,
+                       bool* out_overlap) {
     Vector3 v = Vector3::UnitX();
     GJK gjk;
 
@@ -97,6 +98,9 @@ real CalcClosestPoints(const SupportFunction& support1,
 
         real delta = v.dot(w);
         if (delta > 0 && delta * delta > dist2 * max_dist2) {
+            if (out_overlap != nullptr) {
+                *out_overlap = false;
+            }
             return kREAL_MAX;
         }
 
@@ -126,6 +130,10 @@ real CalcClosestPoints(const SupportFunction& support1,
     } while (!gjk.IsFullSimplex() && dist2 > tolerance * gjk.GetMaxDist2());
 
     assert(!gjk.IsEmptySimplex());
+
+    if (out_overlap != nullptr) {
+        *out_overlap = dist2 <= tolerance * gjk.GetMaxDist2();
+    }
 
     if (dist2 <= max_dist2) {
         gjk.ComputeNearestPoints(out_p1, out_p2);

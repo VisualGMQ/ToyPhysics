@@ -3,6 +3,7 @@
 #include "common/tight_pool.hpp"
 #include "lowlevel/algorithm.hpp"
 #include "rigid_sim/rigidbody.hpp"
+#include "rigid_sim/sleep_island.hpp"
 #include "rigid_sim/solver.hpp"
 #include "toy_physics/common/noncopyable.hpp"
 #include "toy_physics/geometry/box.hpp"
@@ -27,6 +28,7 @@ public:
 
     struct Settings {
         RigidSolver::Settings m_solver_settings;
+        SleepSettings m_sleep_settings;
 
         Vector3 m_gravity{-Vector3::UnitY() * 9.8};
     };
@@ -44,7 +46,8 @@ public:
                    std::span<Geometry*> out_geoms);
     size_t Raycast(Vector3 origin, Vector3 dir, real len,
                    std::span<RaycastHit> out_hits,
-                   QueryFlags = QueryFlag::Default);
+                   QueryFlags = QueryFlag::Default,
+                   std::span<Shape*> out_shapes = {});
     size_t Sweep(const Geometry&, const Transform&, Vector3 dir, real len,
                  std::span<SweepHit> out_hits, QueryFlags = QueryFlag::Default);
 
@@ -58,9 +61,14 @@ public:
 
     void ChangeSolverSettings(const RigidSolver::Settings&);
     [[nodiscard]] const RigidSolver::Settings& GetSolverSettings() const;
+    [[nodiscard]] std::span<const SolverContact> GetSolverContacts() const;
+
+    void ChangeSleepSettings(const SleepSettings&);
+    [[nodiscard]] const SleepSettings& GetSleepSettings() const;
 
 private:
     void refreshSceneQueryBroadPhase(bool force = false);
+    void wakeUpIsland(RigidActor& actor);
 
     void addShape(Shape& shape);
     void removeShape(Shape& shape);
@@ -86,6 +94,7 @@ private:
     size_t m_bp_update_count{0};
 
     std::unique_ptr<RigidSolver> m_rigid_solver;
+    std::unique_ptr<SleepIslandManager> m_sleep_island;
 };
 
 class WorldFactory : public Storage<World> {};
