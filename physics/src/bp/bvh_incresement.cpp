@@ -1,4 +1,6 @@
-﻿#include "toy_physics/bp/bvh_incresement.hpp"
+#include "toy_physics/bp/bvh_incresement.hpp"
+
+#include "toy_physics/common/profile.hpp"
 #include "toy_physics/rigid_sim/shape.hpp"
 
 #include <algorithm>
@@ -94,6 +96,8 @@ void AABBBroadPhase<BVHBuildPolicy::Incremental>::ApplyModify() {
 
 void AABBBroadPhase<BVHBuildPolicy::Incremental>::DoFilter(
     const AABB& aabb, const std::function<void(Shape*)>& fn) const {
+    TOY_PROFILE_FUNCTION();
+
     if (m_root == InvalidTightPoolID || !m_node_pool.Has(m_root)) {
         return;
     }

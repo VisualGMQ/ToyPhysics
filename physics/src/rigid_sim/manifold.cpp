@@ -1,6 +1,7 @@
 #include "toy_physics/rigid_sim/manifold.hpp"
 
 #include "toy_physics/common/check.hpp"
+#include "toy_physics/common/profile.hpp"
 #include "toy_physics/geometry/box.hpp"
 #include "toy_physics/geometry/capsule.hpp"
 #include "toy_physics/geometry/convex_hull.hpp"
@@ -340,6 +341,8 @@ const GeometryFeatureFn kMakeGeomFeatureFnMap[kGeometryTypeCount] = {
 };
 
 Feature makeFeature(const Geometry& geom, const Transform& trans, Vector3 dir) {
+    TOY_PROFILE_FUNCTION();
+
     const size_t index = static_cast<size_t>(geom.GetType());
     TOY_ASSERT(index < kGeometryTypeCount);
     if (index >= kGeometryTypeCount) {
@@ -589,6 +592,8 @@ bool buildFeatureContacts(const Feature& feature1, const Feature& feature2,
                           Vector3 normal, Vector3 witness1, Vector3 witness2,
                           real penetration_depth,
                           std::vector<Contact>& out_contacts) {
+    TOY_PROFILE_FUNCTION();
+
     if (feature1.Empty() || feature2.Empty()) {
         return false;
     }
@@ -737,6 +742,8 @@ void pruneContacts(std::vector<Contact>& contacts, Vector3 normal,
 void fillManifold(Manifold* manifold, std::vector<Contact> contacts,
                   Vector3 normal, real penetration_depth,
                   Vector3 center_of_mass) {
+    TOY_PROFILE_FUNCTION();
+
     removeDuplicateContacts(contacts);
     pruneContacts(contacts, normal, center_of_mass);
 
@@ -756,6 +763,8 @@ bool ComputePenetration(const Geometry& geom1, const Transform& trans1,
                         const Geometry& geom2, const Transform& trans2,
                         Vector3* out_penetrate, Vector3* out_witness1,
                         Vector3* out_witness2) {
+    TOY_PROFILE_FUNCTION();
+
     const GeomSupportFunction support1(geom1, trans1);
     const GeomSupportFunction support2(geom2, trans2);
 
@@ -781,6 +790,8 @@ bool ComputePenetration(const Geometry& geom1, const Transform& trans1,
 
 bool ComputeManifold(const Shape& shape1, const Shape& shape2,
                      Manifold* out_manifold) {
+    TOY_PROFILE_FUNCTION();
+
     if (!out_manifold) {
         return false;
     }

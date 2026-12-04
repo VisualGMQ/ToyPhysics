@@ -1,6 +1,7 @@
 #include "toy_physics/rigid_sim/solver.hpp"
 
 #include "toy_physics/bp/bp.hpp"
+#include "toy_physics/common/profile.hpp"
 #include "toy_physics/rigid_sim/manifold.hpp"
 #include "toy_physics/rigid_sim/rigidbody.hpp"
 #include "toy_physics/rigid_sim/shape.hpp"
@@ -18,6 +19,8 @@ RigidSolver::RigidSolver(const Settings& settings) : m_settings{settings} {}
 void RigidSolver::Solve(std::span<RigidActor*> actors, real dt,
                         const BroadPhase& sim_broad_phase,
                         std::span<D6Joint*> joints) {
+    TOY_PROFILE_FUNCTION();
+
     // Step1: integrate velocities
     integrateVelocities(actors, dt, m_settings.m_use_gyro);
 
@@ -80,6 +83,8 @@ void RigidSolver::ChangeSettings(const Settings& settings) {
 
 void RigidSolver::integrateVelocities(std::span<RigidActor*> actors, real dt,
                                       bool use_gyro) const {
+    TOY_PROFILE_FUNCTION();
+
     for (auto actor : actors) {
         if (actor->GetType() != RigidActor::Type::Dynamic) {
             continue;
@@ -132,6 +137,8 @@ void RigidSolver::integrateVelocities(std::span<RigidActor*> actors, real dt,
 
 void RigidSolver::detectContacts(std::span<RigidActor*> actors,
                                  const BroadPhase& sim_broad_phase) {
+    TOY_PROFILE_FUNCTION();
+
     for (RigidActor* actor1 : actors) {
         if (actor1->IsSleeping()) {
             continue;
@@ -143,6 +150,8 @@ void RigidSolver::detectContacts(std::span<RigidActor*> actors,
         }
 
         sim_broad_phase.DoFilter(actor1->GetBoundingBox(), [&](Shape* shape2) {
+            TOY_PROFILE_SCOPE("Narrow Phase");
+
             RigidActor* actor2 = shape2->GetOwner();
             if (actor2 == nullptr || actor2 == actor1 || actor2->IsSleeping()) {
                 return;
@@ -176,9 +185,14 @@ void RigidSolver::detectContacts(std::span<RigidActor*> actors,
             }
         });
     }
+
+    TOY_PROFILE_PLOT("manifolds", m_manifolds.size());
+    TOY_PROFILE_PLOT("contacts", m_contacts.size());
 }
 
 void RigidSolver::convertManifoldToSolverManifold(const Manifold& manifold) {
+    TOY_PROFILE_FUNCTION();
+
     real friction1 = manifold.m_shape1->GetFriction();
     real friction2 = manifold.m_shape2->GetFriction();
     real friction = 0;
@@ -353,6 +367,8 @@ real RigidSolver::computeAngularEffectiveMass(DynamicRigidBody* dyn1,
 }
 
 void RigidSolver::solveVelocityConstraints() {
+    TOY_PROFILE_FUNCTION();
+
     for (uint32_t i = 0; i < m_settings.m_iter_num; i++) {
         if (m_settings.m_use_manifold_friction) {
             for (SolverManifold& manifold : m_manifolds) {
@@ -378,6 +394,8 @@ void RigidSolver::solveVelocityConstraints() {
 void RigidSolver::prepareJointRows(std::span<D6Joint*> joints, real dt,
                                    real impulse_ratio, bool position_pass,
                                    std::vector<JointRow>& rows) {
+    TOY_PROFILE_FUNCTION();
+
     rows.clear();
 
     for (D6Joint* joint : joints) {
@@ -401,6 +419,8 @@ void RigidSolver::prepareJointRows(std::span<D6Joint*> joints, real dt,
 }
 
 void RigidSolver::warmStartJoints() {
+    TOY_PROFILE_FUNCTION();
+
     for (JointRow& row : m_joint_rows) {
         if (row.m_impulse != 0) {
             applyJointImpulse(row, row.m_impulse, false);
@@ -409,6 +429,8 @@ void RigidSolver::warmStartJoints() {
 }
 
 void RigidSolver::storeJointImpulses(std::span<D6Joint*> joints) {
+    TOY_PROFILE_FUNCTION();
+
     for (D6Joint* joint : joints) {
         if (joint != nullptr) {
             joint->storeImpulses(m_joint_rows);
@@ -583,6 +605,8 @@ void RigidSolver::applyPseudoImpulse(SolverContact& contact,
 void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
                                            real dt,
                                            std::span<D6Joint*> joints) {
+    TOY_PROFILE_FUNCTION();
+
     const real slop = m_settings.m_penetration_slop;
     const real beta = m_settings.m_position_baumgarte;
     const real max_correction = m_settings.m_max_position_correction;
@@ -684,6 +708,8 @@ void RigidSolver::solvePositionConstraints(std::span<RigidActor*> actors,
 }
 
 void RigidSolver::integrateTransforms(std::span<RigidActor*> actors, real dt) {
+    TOY_PROFILE_FUNCTION();
+
     for (auto actor : actors) {
         if (actor->GetType() != RigidActor::Type::Dynamic) {
             continue;
@@ -934,6 +960,8 @@ int RigidSolver::findMatch(const CachedManifold& cached,
 }
 
 void RigidSolver::warmStartContacts(real impulse_ratio) {
+    TOY_PROFILE_FUNCTION();
+
     std::unordered_map<ShapePair, std::array<bool, 4>> used_points;
 
     for (SolverContact& contact : m_contacts) {
@@ -1065,6 +1093,8 @@ void RigidSolver::warmStartManifoldFriction(real impulse_ratio) {
 }
 
 void RigidSolver::storeImpulses() {
+    TOY_PROFILE_FUNCTION();
+
     std::unordered_map<ShapePair, CachedManifold> new_manifolds;
 
     for (SolverContact& contact : m_contacts) {

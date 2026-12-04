@@ -1,6 +1,8 @@
-﻿#include "toy_physics/bp/bvh_topdown.hpp"
-#include "toy_physics/rigid_sim/shape.hpp"
+#include "toy_physics/bp/bvh_topdown.hpp"
 #include "toy_physics/common/check.hpp"
+#include "toy_physics/common/profile.hpp"
+#include "toy_physics/rigid_sim/shape.hpp"
+
 #include <algorithm>
 #include <limits>
 #include <numeric>
@@ -184,6 +186,8 @@ AABBBroadPhase<BVHBuildPolicy::TopDown>::AABBBroadPhase(
 
 void AABBBroadPhase<BVHBuildPolicy::TopDown>::DoFilter(
     const AABB& aabb, const std::function<void(Shape*)>& fn) const {
+    TOY_PROFILE_FUNCTION();
+
     if (m_nodes.empty()) {
         return;
     }

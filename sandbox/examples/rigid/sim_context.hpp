@@ -1120,7 +1120,12 @@ inline void SimContext::OnUpdate(float delta_time) {
 
     if (!m_paused) {
         constexpr float kFixedDt = 1.f / 60.f;
-        constexpr int kMaxCatchUpSteps = 4;
+        // At most one step per frame: replaying a backlog multiplies the cost
+        // of a frame that is already too expensive. With a 15 ms step, four
+        // catch-up steps turn a 15 ms frame into a 60 ms one and the frame can
+        // never catch up again. One step per frame instead lets the simulation
+        // run slightly slower than real time when it cannot keep up.
+        constexpr int kMaxCatchUpSteps = 1;
 
         m_accumulator += delta_time;
 
@@ -1147,8 +1152,8 @@ inline void SimContext::OnUpdate(float delta_time) {
             ++catch_up_steps;
         }
 
-        if (m_accumulator > kFixedDt * 8.f) {
-            m_accumulator = 0.f;
+        if (m_accumulator > kFixedDt) {
+            m_accumulator = kFixedDt;
         }
     }
 

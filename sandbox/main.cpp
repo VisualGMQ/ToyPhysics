@@ -32,6 +32,7 @@
 #include "examples/rigid/boxes.hpp"
 #include "examples/rigid/joints.hpp"
 #include "examples/rigid/multibody.hpp"
+#include "examples/pbd/pbd_registration.hpp"
 #include "examples/rigid/rigid_scene_registration.hpp"
 #include "examples/sweep/capsule_capsule.hpp"
 #include "examples/sweep/capsule_convex.hpp"
@@ -59,6 +60,7 @@ void registerExamples(Context& ctx) {
     REGISTER_EXAMPLE(RigidMultiBody, "Rigid/MultiBody");
     REGISTER_EXAMPLE(RigidJoints, "Rigid/Joints");
     rigid_examples::RegisterRigidScenes(ctx);
+    pbd_examples::RegisterPBDScenes(ctx);
 
     REGISTER_EXAMPLE(SphereNearestPoint, "NearestPoint/Sphere");
     REGISTER_EXAMPLE(CapsuleNearestPoint, "NearestPoint/Capsule");

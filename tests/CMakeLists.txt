@@ -7,3 +7,5 @@ macro(AddTest test_name)
                                                 Catch2::Catch2WithMain)
     add_test(NAME ${test_name}_test COMMAND $<TARGET_FILE:${test_name}_test>)
 endmacro()
+
+AddTest(pbd_core)

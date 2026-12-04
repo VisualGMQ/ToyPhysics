@@ -8,6 +8,7 @@
 #include <map>
 
 #include "toy_physics/common/log.hpp"
+#include "toy_physics/common/profile.hpp"
 
 constexpr float WINDOW_INIT_W = 1960;
 constexpr float WINDOW_INIT_H = 1280;
@@ -614,6 +615,8 @@ void Context::logicUpdate(float delta_time) {
 
 void Context::Update() {
     while (!WindowShouldClose()) {
+        TOY_PROFILE_FRAME();
+
         logicUpdate(GetFrameTime());
         renderUpdate();
     }
