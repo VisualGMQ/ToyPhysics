@@ -890,7 +890,7 @@ void RigidSolver::solveManifoldFriction(SolverManifold& manifold) {
                                ? manifold.m_dyn1->GetAngularVelocity()
                                : Vector3::Zero();
 
-        // project to friction plan
+        // project to friction plane
         const real total = std::clamp(
             manifold.m_angular_lambda -
                 (w2 - w1).dot(manifold.m_normal) * manifold.m_angular_mass,

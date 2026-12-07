@@ -9,3 +9,5 @@ macro(AddTest test_name)
 endmacro()
 
 AddTest(pbd_core)
+AddTest(pbd_cloth)
+AddTest(pbd_softbody)
