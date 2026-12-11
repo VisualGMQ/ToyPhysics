@@ -44,6 +44,15 @@ public:
     void DrawCylinder(Vector3 center, Vector3 rotation, float height,
                       float radius, Color color = WHITE) const;
 
+    // Quaternion variants. Use these when the rotation comes from a physics
+    // quaternion so rendering never has to go through an Euler convention.
+    void DrawBoxQuat(Vector3 center, Quaternion rotation, Vector3 halfExtent,
+                     Color color = WHITE) const;
+    void DrawCapsuleQuat(Vector3 center, Quaternion rotation, float height,
+                         float radius, Color color = WHITE) const;
+    void DrawCylinderQuat(Vector3 center, Quaternion rotation, float height,
+                          float radius, Color color = WHITE) const;
+
     void DrawAABBFlat(const toy_physics::AABB& aabb, Color color) const;
     void DrawAABBFlatWires(const toy_physics::AABB& aabb, Color color) const;
 

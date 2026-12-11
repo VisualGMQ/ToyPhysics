@@ -77,9 +77,9 @@ protected:
                 for (const toy_physics::Transform& local : wall_transforms) {
                     const toy_physics::Transform world =
                         body.TransformBy(local);
-                    ctx.DrawBox(ToRay(world.m_position),
-                                ToEulerDegrees(world.m_rotation),
-                                ToRay(wall_half), color);
+                    ctx.DrawBoxQuat(ToRay(world.m_position),
+                                    ToRay(world.m_rotation),
+                                    ToRay(wall_half), color);
                 }
             });
 

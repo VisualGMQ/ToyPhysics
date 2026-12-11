@@ -37,11 +37,8 @@ inline ::Vector3 ToRay(const toy_physics::Vector3& v) {
     return ::Vector3{v.x(), v.y(), v.z()};
 }
 
-inline ::Vector3 ToEulerDegrees(const toy_physics::Quaternion& q) {
-    const ::Quaternion rq{q.x(), q.y(), q.z(), q.w()};
-    const ::Vector3 euler = QuaternionToEuler(rq);
-
-    return ::Vector3{euler.x * RAD2DEG, euler.y * RAD2DEG, euler.z * RAD2DEG};
+inline ::Quaternion ToRay(const toy_physics::Quaternion& q) {
+    return ::Quaternion{q.x(), q.y(), q.z(), q.w()};
 }
 
 enum class SimShapeKind {
@@ -601,20 +598,22 @@ inline void SimContext::DrawBodies() {
         const ::Color color = body.m_color;
 
         const ::Vector3 center = ToRay(transform.m_position);
-        const ::Vector3 rotation = ToEulerDegrees(transform.m_rotation);
+        const ::Quaternion rotation = ToRay(transform.m_rotation);
 
         switch (body.m_kind) {
             case SimShapeKind::Box:
-                m_ctx.DrawBox(center, rotation, ToRay(body.m_half_extent),
-                              color);
+                m_ctx.DrawBoxQuat(center, rotation,
+                                  ToRay(body.m_half_extent), color);
                 break;
             case SimShapeKind::Capsule:
-                m_ctx.DrawCapsule(center, rotation, body.m_half_height * 2.f,
-                                  body.m_radius, color);
+                m_ctx.DrawCapsuleQuat(center, rotation,
+                                      body.m_half_height * 2.f, body.m_radius,
+                                      color);
                 break;
             case SimShapeKind::Cylinder:
-                m_ctx.DrawCylinder(center, rotation, body.m_half_height * 2.f,
-                                   body.m_radius, color);
+                m_ctx.DrawCylinderQuat(center, rotation,
+                                       body.m_half_height * 2.f, body.m_radius,
+                                       color);
                 break;
             case SimShapeKind::Custom:
                 if (body.m_custom_draw) {
